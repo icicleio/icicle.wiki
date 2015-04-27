@@ -1,5 +1,3 @@
-# Streams
-
 Streams represent a common promise-based API that may be implemented by classes that read or write sequences of binary data to facilitate interoperability. The stream component defines three interfaces, one of which should be used by all streams.
 
 - `Icicle\Stream\ReadableStreamInterface`: Interface to be used by streams that are only readable.
