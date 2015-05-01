@@ -7,7 +7,7 @@ Icicle uses [Coroutines](#coroutines) built with [Promises](#promises) to facili
 [![@icicleio on Twitter](https://img.shields.io/badge/twitter-%40icicleio-5189c7.svg?style=flat-square)](https://twitter.com/icicleio)
 [![Build Status](https://img.shields.io/travis/icicleio/Icicle/master.svg?style=flat-square)](https://travis-ci.org/icicleio/Icicle)
 [![Coverage Status](https://img.shields.io/coveralls/icicleio/Icicle.svg?style=flat-square)](https://coveralls.io/r/icicleio/Icicle)
-[![Semantic Version](https://img.shields.io/badge/semver-v0.2.2-yellow.svg?style=flat-square)](http://semver.org)
+[![Semantic Version](https://img.shields.io/badge/semver-v0.3.0-yellow.svg?style=flat-square)](http://semver.org)
 [![Apache 2 License](https://img.shields.io/packagist/l/icicleio/Icicle.svg?style=flat-square)](LICENSE)
 
 [![Join the chat at https://gitter.im/icicleio/Icicle](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/icicleio/Icicle)
@@ -18,7 +18,7 @@ Icicle uses [Coroutines](#coroutines) built with [Promises](#promises) to facili
 - [Promises](#promises): Placeholders for future values of asynchronous operations. Callbacks registered with promises may return values and throw exceptions.
 - [Loop (event loop)](#loop): Used to schedule functions, run timers, handle signals, and poll sockets for pending data or await for space to write.
 - [Streams](#streams): Common interface for reading and writing data.
-- [Sockets](#sockets): Implement asynchronous network and file operations.
+- [Sockets](#sockets): Asynchronous stream sockets.
 
 #### Available Components
 
@@ -231,7 +231,7 @@ Streams represent a common promise-based API that may be implemented by classes 
 
 The socket component implements network sockets as promise-based streams, server, and datagram. Creating a server and accepting connections is very simple, requiring only a few lines of code.
 
-The example below implements HTTP server that responds to any request with `Hello world!` implemented using the promise-based server and client provided by the Socket component.
+The example below implements HTTP server that responds to any request with `Hello, world!` implemented using the promise-based server and client provided by the Socket component.
 
 ```php
 use Icicle\Loop\Loop;
@@ -244,10 +244,10 @@ $handler = function (ClientInterface $client) use (&$handler, &$error, $server) 
     $server->accept()->done($handler, $error);
     
     $response  = "HTTP/1.1 200 OK\r\n";
-    $response .= "Content-Length: 12\r\n";
+    $response .= "Content-Length: 13\r\n";
     $response .= "Connection: close\r\n";
     $response .= "\r\n";
-    $response .= "Hello world!";
+    $response .= "Hello, world!";
     
     $client->end($response);
 };
@@ -279,10 +279,10 @@ $generator = function (ServerInterface $server) {
     
     $generator = function (ClientInterface $client) {
         $response  = "HTTP/1.1 200 OK\r\n";
-        $response .= "Content-Length: 12\r\n";
+        $response .= "Content-Length: 13\r\n";
         $response .= "Connection: close\r\n";
         $response .= "\r\n";
-        $response .= "Hello world!";
+        $response .= "Hello, world!";
         
         yield $client->write($response);
         
