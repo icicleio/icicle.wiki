@@ -22,10 +22,9 @@ Callback functions registered to promises are always [invoked asynchronously](#a
         - [timeout()](#timeout) - Cancels the promise after a given amount of time if unresolved.
         - [delay()](#delay) - Returns a promise that is fulfilled after a delay.
         - [capture()](#capture) - Captures specific rejection exceptions.
-        - [always()](#always) - Returns a new promise resolved by a single callback.
-        - [after()](#after) - Calls the given callback if the promise is fulfilled or rejected.
         - [tap()](#tap) - Provides access to the fulfillment value of a promise without changing it.
         - [cleanup()](#cleanup) - Calls the given callback when the promise is resolved.
+        - [splat()](#splat) - Uses a promise fulfilled by an array or `Traversable` as arguments to the given callback.
         - [isPending()](#ispending) - Determines if the promise is pending.
         - [isFulfilled()](#isfulfilled) - Determines if the promise is fulfilled.
         - [isRejected()](#isrejected) - Determines if the promise is rejected.
@@ -292,26 +291,6 @@ $promise2 = $promise1->capture(function (RuntimeException $exception) {
 
 ---
 
-#### always()
-
-```php
-PromiseInterface $promiseInterface->always(callable<mixed (mixed $value)> $onResolved)
-```
-
-Assigns a callback function to be called if the promise is fulfilled or rejected. Shortcut to calling `then($onResolved, $onResolved)`.
-
----
-
-#### after()
-
-```php
-void $promiseInterface->after(callable<void (mixed $value)> $onResolved)
-```
-
-Assigns a callback to be called if the promise is fulfilled or rejected. Shortcut to calling `done($onResolved, $onResolved)`. Note that like `done()`, returned values are ignored and thrown exceptions are re-thrown in an uncatchable way.
-
----
-
 #### tap()
 
 ```php
@@ -329,6 +308,16 @@ PromiseInterface $promiseInterface->cleanup(callable<void function (mixed $value
 ```
 
 The callback given to this function will be called if the promise is fulfilled or rejected. The callback is called with no arguments. If the callback does not throw, the returned promise is resolved in the same way as the original promise. That is, it is fulfilled or rejected with the same value or exception. If `$onResolved` throws an exception, the returned promise is rejected with the thrown exception. The return value of `$onResolved` is not used.
+
+---
+
+#### splat()
+
+```php
+PromiseInterface $promiseInterface->splat(callable<mixed function (mixed ...$args)> $onFulfilled)
+```
+
+If a promise fulfills with an array or `Traversable`, this method uses the elements of the array (or each value of the `Traversable`) as arguments to the given callback function similar to the `...` (splat) operator. If the promise does not fulfill with an array or `Traversable`, the returned promise is rejected with an instance of `\Icicle\Promise\Exception\TypeException`. Otherwise the returned promise is resolved as though the callback function was registered with `then()`. If the promise is rejected, the returned promise is also rejected.
 
 ---
 
