@@ -11,14 +11,10 @@ Streams represent a common promise-based API that may be implemented by classes 
     - [close()](#close) - Closes the stream.
 - [ReadableStreamInterface](#readablestreaminterface) - Interface for readable streams.
     - [read()](#read) - Read data from the stream.
-    - [readTo()](#readto) - Read data from the stream until a particular byte is found.
-    - [poll()](#poll) - Notifies when data is available without consuming it.
     - [pipe()](#pipe) - Pipes data from this stream to a writable stream.
-    - [pipeTo()](#pipeTo) - Pipes data from this stream to a writable stream until a particular byte is found.
     - [isReadable()](#isreadable) - Determines if the stream is readable.
 - [WritableStreamInterface](#writablestreaminterface) - Interface for writable streams.
     - [write()](#write) - Writes data to the stream.
-    - [await()](#await) - Notifies when a stream is available for writing.
     - [end()](#end) - Writes data to the stream then closes the stream.
     - [isWritable()](#isWritable)
 - [DuplexStreamInterface](#duplexstreaminterface) - Interface for streams that are readable and writable.
@@ -84,23 +80,6 @@ Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been cl
 
 ---
 
-#### poll()
-
-```php
-PromiseInterface $readableStreamInterface->poll()
-```
-
-Resolution | Type | Description
-:-: | :-- | :--
-Fulfilled | `string` | Fulfilled with an empty string once data is available on the stream.
-Rejected | `Icicle\Stream\Exception\BusyException` | If a read was already pending on the stream.
-Rejected | `Icicle\Stream\Exception\UnreadableException` | If the stream is no longer readable.
-Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been closed.
-
-Returns a promise that is fulfilled when there is data immediately available on the stream without consuming any data.
-
----
-
 #### pipe()
 
 ```php
@@ -149,23 +128,7 @@ Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been cl
 
 ---
 
-#### await()
-
-```php
-PromiseInterface $writableStreamInterface->await()
-```
-
-Returns a promise that is fulfilled with `0` when the stream is able to receive data for writing.
-
-Resolution | Type | Description
-:-: | :-- | :--
-Fulfilled | `int` | Fulfilled with `0` when the stream is writable.
-Rejected | `Icicle\Stream\Exception\UnwritableException` | If the stream is no longer writable.
-Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been closed.
-
 #### end()
-
----
 
 ```php
 PromiseInterface $writableStreamInterface->end(string|null $data = null)
