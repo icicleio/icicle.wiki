@@ -17,12 +17,12 @@ The Loop component implements an event loop that is used to schedule functions, 
     - [periodic()](#periodic) - Creates a periodic timer, returning an `Icicle\Loop\Events\TimerInterface` object.
     - [immediate()](#immediate) - Creates an immediate to execute a function, returning an `Icicle\Loop\Events\ImmediateInterface` object.
     - [signalHandlingEnabled()](#signalhandlingenabled) - Determines if signal handling is enabled.
-    - [addSignalHandler()](#addsignalhandler) - Adds a signal handler.
-    - [removeSignalHandler()](#removesignalhandler) - Removes a signal handler.
-    - [removeAllSignalHandlers()](#removeallsignalhandlers) - Removes all signal handlers from one signal or all signals.
+    - [signal()](#signal) - Creates a process signal listener, returning an `Icicle\Loop\Events\SignalInterface` object.
+    - [isEmpty()](#isempty) - Determines if there are any pending events in the loop.
     - [reInit()](#reinit) - Re-initializes the loop after a process is forked.
     - [clear()](#clear) - Removes all pending events from the loop.
-- [Loop Implementations](#loop-implementations)
+- [Loop Implementations](#loop-implementations) - Available loop implementations.
+- [Throwing Exceptions](#throwing-exceptions) - Throwing exceptions from callbacks.
 - [Events](#events) - An event object is created when an event is scheduled in the loop.
     - [SocketEventInterface](#socketeventinterface) - Used for polling stream sockets for the availability of data or the ability to write.
         - [listen()](#listen) - Listens for data or the ability to write to the stream socket. 
@@ -30,17 +30,22 @@ The Loop component implements an event loop that is used to schedule functions, 
         - [isPending()](#ispending) - Determines if the event is pending.
         - [free()](#free) - Frees the event from the associated event loop.
         - [isFreed()](#isfreed) - Determines if the event has been freed.
-        - [setCallback()](#setcallback) - Sets the callback to be executed when the event is active.
     - [TimerInterface](#timerinterface) - Executes a callback after a interval of time has elapsed.
-        - [cancel()](#cancel-1) - Cancels the timer.
+        - [start()](#start) - Starts the timer if it was stopped.
+        - [stop()](#stop) - Stops the timer.
         - [isPending()](#ispending-1) - Determines if the timer is pending.
         - [getInterval()](#getinterval) - Gets the interval of the timer.
         - [isPeriodic()](#isperiodic) - Determines if the timer is periodic.
         - [unreference()](#unreference) - Removes the reference the timer from the event loop.
         - [reference()](#reference) - References the timer in the event loop if it was previously unreferenced.
     - [ImmediateInterface](#immediateinterface) - Executes a callback once no other events are active in the loop.
-        - [cancel()](#cancel-2) - Cancels the immediate.
+        - [execute()](#execute) - Execute the immediate again if it has already been executed.
         - [isPending()](#ispending-2) - Determines if the immediate is pending.
+    - [SignalInterface](#signalinterface) - Listens for process signals.
+        - [enable()](#enable) - Enables the signal listener if previously disabled.
+        - [disable()](#disable) - Disables the signal listener.
+        - [isEnabled()](#isenabled) - Determines if listener is enabled.
+        - [getSignal()](#getsignal) - Returns the signal number that will trigger the callback when received.
 
 #### Function prototypes
 
@@ -184,29 +189,21 @@ bool Loop::signalHandlingEnabled()
 
 Determines if signals sent to the PHP process can be handled by the event loop. Returns `true` if signal handling is enabled, `false` if not. Signal handling requires the `pcntl` extension to be installed.
 
-#### addSignalHandler()
+#### signal()
 
 ```php
-void Loop::addSignalHandler(int $signo, callable<void (int $signo)>, bool $once = false)
+SignalInterface Loop::signal(int $signo, callable<void (int $signo)>)
 ```
 
-Adds a callback to be invoked when the given signal is received by the process. Requires the `pcntl` extension to be installed, otherwise this function is a no-op.
+Creates a process signal listener object implementing `Icicle\Loop\Events\SignalInterface` that calls the callback whenever the process receives a signal of the given number. Use constants such as `SIGTERM`, `SIGCHLD`, etc. for the `$signo` argument.
 
-#### removeSignalHandler()
+#### isEmpty()
 
 ```php
-void Loop::removeSignalHandler(int $signo, callable<void (int $signo)>)
+bool Loop::isEmpty()
 ```
 
-The given callback will no longer be invoked when the given signal is received by the process. Requires the `pcntl` extension to be installed, otherwise this function is a no-op.
-
-#### removeSignalHandler()
-
-```php
-void Loop::removeSignalAllHandlers(int|null $signo)
-```
-
-Removes all handlers for the given signal, or all handlers if `$signo` is `null`. Requires the `pcntl` extension to be installed, otherwise this function is a no-op.
+Determines if the are any pending events in the loop.
 
 #### reInit()
 
@@ -233,6 +230,10 @@ There are currently three loop classes, each implementing `Icicle\Loop\LoopInter
 - `Icicle\Loop\LibeventLoop`: Requires the `libevent` pecl extension. Also provides better performance than the `SelectLoop` implementation.
 
 While each implementation is different, there should be no difference in the behavior of a program based on the loop implementation used. Note that there may be some differences in the exact timing of the execution of certain events or the order in which different types of events are executed (particularly the ordering of timers and signals). However, programs should not be reliant on the exact timing of callback function execution and therefore should not be affected by these differences. Regardless of implementation, callbacks scheduled with `schedule()` and `immediate()` are always executed in the order queued.
+
+## Throwing Exceptions
+
+Functions scheduled using `Loop::schedule()` or callback functions used for timers, immediates, and socket events should not throw exceptions. If one of these functions throws an exception, it will be thrown from the `Loop::run()` method. These are referred to as *uncatchable exceptions* since there is no way to catch the thrown exception within the event loop. If an exception can be thrown from code within a callback, that code should be surrounded by a try/catch block and the exception handled within the callback.
 
 ## Events
 
@@ -302,17 +303,9 @@ bool $socketEventInterface->isFreed()
 
 Determines if the event has been freed from the event loop.
 
-#### setCallback()
-
-```php
-void $socketEventInterface->setCallback(callable<void (resource $socket, bool $expired)> $callback)
-```
-
-Sets the callback to be called when the event becomes active.
-
 ## TimerInterface
 
-Timers are used to execute a callback function after an amount of time has elapsed. Timers may be one-time, executing the callback only once, or periodic, executing the callback many times separated by an interval.
+Timers are used to execute a callback function after an amount of time has elapsed. Timers may be one-time, executing the callback only once, or periodic, executing the callback many times separated by an interval. Timers may be stopped and restarted.
 
 Timers implement `Icicle\Loop\Events\TimerInterface` and should be created by calling `Icicle\Loop\Loop::timer()` for one-time timers and `Icicle\Loop\Loop::periodic()` for periodic timers. An example is shown below:
 
@@ -325,13 +318,21 @@ $timer = Loop::timer(1.3, function () {
 
 See the [Loop Facade documentation](#timer) above for more information on `Icicle\Loop\Loop::timer()` and `Icicle\Loop\Loop::periodic()`.
 
-#### cancel()
+### start()
 
 ```php
-void $timerInterface->cancel()
+void $timerInterface->start()
 ```
 
-Cancels the timer. Once a timer is cancelled, it cannot be restarted.
+Restarts the timer if it was previously stopped. Note that timers are automatically started when created.
+
+#### stop()
+
+```php
+void $timerInterface->stop()
+```
+
+Stops the timer.
 
 #### isPending()
 
@@ -347,7 +348,7 @@ Determines if the timer is pending and will be executed in the future.
 float $timerInterface->getInterval()
 ```
 
-Returns the number of seconds originally set for the timer interval.
+Returns the number of seconds set for the timer interval.
 
 #### isPeriodic()
 
@@ -390,13 +391,13 @@ $immediate = Loop::immediate(function () {
 
 See the [Loop facade documentation](#immediate) above for more information on `Icicle\Loop\Loop::immediate()`.
 
-#### cancel()
+#### execute()
 
 ```php
-void $immediate->cancel()
+void $immediate->execute()
 ```
 
-Cancels the immediate. Once a immediate is cancelled, it cannot be made pending again.
+Executes the immediate again if it has already been executed. If the immediate is still pending, this is a no-op.
 
 #### isPending()
 
@@ -406,6 +407,50 @@ bool $immediate->isPending()
 
 Determines if the immediate is pending and will be executed in the future.
 
-## Throwing Exceptions
+## SignalInterface
 
-Functions scheduled using `Loop::schedule()` or callback functions used for timers, immediates, and socket events should not throw exceptions. If one of these functions throws an exception, it will be thrown from the `Loop::run()` method. These are referred to as *uncatchable exceptions* since there is no way to catch the thrown exception within the event loop. If an exception can be thrown from code within a callback, that code should be surrounded by a try/catch block and the exception handled within the callback.
+A process signal listener is triggered when the PHP process receives a signal matching the signal identifier given when the listener was created. Signal handling requires the `pcntl` extension to be installed.
+
+Signal listeners implement `Icicle\Loop\Events\SignalInterface` and should be created by calling `Icicle\Loop\Loop::signal()` as shown below:
+
+```php
+use Icicle\Loop\Loop;
+$signal = Loop::signal(SIGQUIT, function ($signo) {
+    // Function executed when a SIGQUIT signal is received.
+});
+```
+
+See the [Loop facade documentation](#signal) above for more information on `Icicle\Loop\Loop::signal()`.
+
+#### enable()
+
+```php
+void $signal->enable()
+```
+
+Enables the signal listener if it was previously disabled.
+
+#### disable()
+
+```php
+void $signal->disable()
+```
+
+Disables the signal listener. It will not be called if a signal arrives at the process until re-enabled.
+
+#### isEnabled()
+
+```php
+bool $signal->isEnabled()
+```
+
+Determines if the signal listener is enabled (listening for signals).
+
+#### getSignal()
+
+```php
+int $signal->getSignal()
+```
+
+Returns the signal number that will trigger the callback when received. Corresponds to the signal constants such as SIGQUIT, SIGCHLD, etc.
+
