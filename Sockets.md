@@ -3,7 +3,7 @@ The socket component implements network sockets as promise-based streams, server
 The example below implements HTTP server that responds to any request with `Hello world!` implemented using the promise-based server and client provided by the Socket component.
 
 ```php
-use Icicle\Loop\Loop;
+use Icicle\Loop;
 use Icicle\Socket\Client\ClientInterface;
 use Icicle\Socket\Server\ServerFactory;
 
@@ -29,14 +29,14 @@ $server->accept()->done($handler, $error);
 
 echo "Server listening on {$server->getAddress()}:{$server->getPort()}\n";
 
-Loop::run();
+Loop\run();
 ```
 
 The example below shows the same HTTP server as above, instead implemented using a coroutine (see the [Coroutine API documentation](../Coroutine)).
 
 ```php
 use Icicle\Coroutine\Coroutine;
-use Icicle\Loop\Loop;
+use Icicle\Loop;
 use Icicle\Socket\Client\ClientInterface;
 use Icicle\Socket\Server\ServerInterface;
 use Icicle\Socket\Server\ServerFactory;
@@ -69,7 +69,7 @@ $generator = function (ServerInterface $server) {
 
 $coroutine = new Coroutine($generator($server));
 
-Loop::run();
+Loop\run();
 ```
 
 ## Documentation
@@ -105,13 +105,7 @@ Loop::run();
 Prototypes for object instance methods are described below using the following syntax:
 
 ```php
-ReturnType $classOrInterfaceName->methodName(ArgumentType $arg1, ArgumentType $arg2)
-```
-
-Prototypes for static methods are described below using the following syntax:
-
-```php
-ReturnType ClassName::methodName(ArgumentType $arg1, ArgumentType $arg2)
+ReturnType ClassOrInterfaceName::methodName(ArgumentType $arg1, ArgumentType $arg2)
 ```
 
 Note that references in the prototypes below to `PromiseInterface` refer to `Icicle\Promise\PromiseInterface` (see the [Promise API documentation](../Promise) for more information).
@@ -123,7 +117,7 @@ All classes in this component implement `Icicle\Socket\SocketInterface`.
 #### isOpen()
 
 ```php
-bool $socketInterface->isOpen()
+bool SocketInterface::isOpen()
 ```
 
 Determines if the socket is still open (connected).
@@ -133,7 +127,7 @@ Determines if the socket is still open (connected).
 #### close()
 
 ```php
-void $socketInterface->close()
+void SocketInterface::close()
 ```
 
 Closes the socket, making it unreadable or unwritable.
@@ -155,7 +149,7 @@ Creates a server from a stream socket server resource generated from `stream_soc
 #### accept()
 
 ```php
-PromiseInterface $serverInterface->accept(float|null $timeout)
+PromiseInterface ServerInterface::accept(float|null $timeout)
 ```
 
 Returns a promise that is fulfilled with a `Icicle\Socket\Client\ClientInterface` object when a connection is accepted. If `$timeout` is not null, the promise is rejected after `$timeout` seconds if no connections are made to the server. (Note that `Icicle\Socket\Server\Server` can be easily extended and modified to fulfill accept requests with different objects implementing `Icicle\Socket\Client\ClientInterface`.)
@@ -174,7 +168,7 @@ Rejected | `Icicle\Socket\Exception\TimeoutException` | If the timeout expires.
 #### getAddress()
 
 ```php
-string $serverInterface->getAddress()
+string ServerInterface::getAddress()
 ```
 
 Returns the local IP address as a string.
@@ -184,19 +178,23 @@ Returns the local IP address as a string.
 #### getPort()
 
 ```php
-int $serverInterface->getPort()
+int ServerInterface::getPort()
 ```
 
 Returns the local port.
 
 ## ServerFactory
 
-`Icicle\Socket\Server\ServerFactory` (implements `Icicle\Socket\Server\ServerFactoryInterface`) can be used to create server instances from a hostname, port, and list of options.
+`Icicle\Socket\Server\ServerFactory` (implements `Icicle\Socket\Server\ServerFactoryInterface`) can be used to create server instances from a hostname or unix socket path, port number (`null` for unix socket), and list of options.
 
 #### create()
 
 ```php
-Server $serverFactory->create(string $host, int $port, mixed[] $options = null)
+ServerInterface ServerFactoryInterface::create(
+    string $host,
+    int|null $port,
+    mixed[] $options = null
+)
 ```
 
 Creates a server bound and listening on the given host and port.
@@ -276,7 +274,7 @@ Creates a client object from the given stream socket resource.
 #### enableCrypto()
 
 ```php
-PromiseInterface $clientInterface->enableCrypto(int $method, float|null $timeout = null)
+PromiseInterface ClientInterface::enableCrypto(int $method, float|null $timeout = null)
 ```
 
 Enables encryption on the socket. For objects created from `Icicle\Socket\Server\Server::accept()`, a PEM file must have been provided when creating the server socket (see `Icicle\Socket\Server\ServerFactory`). Use the `STREAM_CRYPTO_METHOD_*_SERVER` constants when enabling crypto on remote clients (e.g., created by `Icicle\Socket\Server\ServerInterface::accept()`) and the `STREAM_CRYPTO_METHOD_*_CLIENT` constants when enabling crypto on a local client connection (e.g., created by `Icicle\Socket\Client\ConnectorInterface::connect()`).
@@ -286,7 +284,7 @@ Enables encryption on the socket. For objects created from `Icicle\Socket\Server
 #### getLocalAddress()
 
 ```php
-string $clientInterface->getLocalAddress()
+string ClientInterface::getLocalAddress()
 ```
 
 Returns the local IP address as a string.
@@ -296,7 +294,7 @@ Returns the local IP address as a string.
 #### getLocalPort()
 
 ```php
-int $clientInterface->getLocalPort()
+int ClientInterface::getLocalPort()
 ```
 
 Returns the local port.
@@ -306,7 +304,7 @@ Returns the local port.
 #### getRemoteAddress()
 
 ```php
-string $clientInterface->getRemoteAddress()
+string ClientInterface::getRemoteAddress()
 ```
 
 Returns the remote IP address as a string.
@@ -316,7 +314,7 @@ Returns the remote IP address as a string.
 #### getRemotePort()
 
 ```php
-int $clientInterface->getRemotePort()
+int ClientInterface::getRemotePort()
 ```
 
 Returns the remote port.
@@ -328,7 +326,7 @@ The `Icicle\Socket\Client\Connector` class (implements `Icicle\Socket\Client\Con
 #### connect()
 
 ```php
-PromiseInterface $connector->connect(string $host, int $port, mixed[] $options = null)
+PromiseInterface ConnectorInterface::connect(string $host, int $port, mixed[] $options = null)
 ```
 
 Connects asynchronously to the given host on the given port.

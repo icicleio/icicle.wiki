@@ -56,13 +56,13 @@ Callback functions registered to promises are always [invoked asynchronously](#a
 Prototypes for object instance methods are described below using the following syntax:
 
 ```php
-ReturnType $classOrInterfaceName->methodName(ArgumentType $arg1, ArgumentType $arg2)
+ReturnType ClassOrInterfaceName::methodName(ArgumentType $arg1, ArgumentType $arg2)
 ```
 
-Prototypes for static methods are described below using the following syntax:
+Prototypes for functions in a namespace are described below using the following syntax:
 
 ```php
-ReturnType ClassName::methodName(ArgumentType $arg1, ArgumentType $arg2)
+ReturnType Namespace\functionName(ArgumentType $arg1, ArgumentType $arg2)
 ```
 
 To document the expected prototype of a callback function used as method arguments or return types, the documentation below uses the following syntax for `callable` types:
@@ -104,7 +104,7 @@ If the resolver function throws an exception, the promise is rejected with that 
 The following code creates a promise that is resolved when a connection is successfully made to a server. The `connect()` method of the `Icicle\Socket\Client\Connector` class in the [Socket](../Socket) component use a similar approach to establish connections asynchronously.
 
 ```php
-use Icicle\Loop\Loop;
+use Icicle\Loop;
 use Icicle\Promise\Promise;
 
 $promise = new Promise(
@@ -121,7 +121,7 @@ $promise = new Promise(
             throw new Exception('Could not connect to DNS server.'); // Rejects promise.
         }
         
-        $await = Loop::await($client, function ($client, $expired) use (&$await, $resolve, $reject) {
+        $await = Loop\await($client, function ($client, $expired) use (&$await, $resolve, $reject) {
             if ($expired) {
                 $reject('Connecting to the DNS server timed out.');
             } else {
@@ -139,7 +139,7 @@ $promise = new Promise(
 
 // Use result of promise by calling $promise->then(), $promise->done(), etc.
 
-Loop::run();
+Loop\run();
 ```
 
 ### Deferred
@@ -159,18 +159,18 @@ $promise = $deferred->getPromise();
 ```
 
 `Icicle\Promise\Deferred` objects have only three methods other than the constructor:
-- `void Deferred->resolve(mixed $value = null)`: Resolves the encapsulated promise with the given value or promise.
-- `void Deferred->reject($reason = null)`: Rejects the encapsulated promise with the given exception.
-- `PromiseInterface Deferred->getPromise()`: Returns the encapsulated promise so it can be given to consumers.
+- `void Deferred::resolve(mixed $value = null)`: Resolves the encapsulated promise with the given value or promise.
+- `void Deferred::reject($reason = null)`: Rejects the encapsulated promise with the given exception.
+- `PromiseInterface Deferred::getPromise()`: Returns the encapsulated promise so it can be given to consumers.
 
 Other objects can be created that can act like a deferred by implementing `Icicle\Promise\PromisorInterface`.
 
 ### LazyPromise
 
-A `Icicle\Promise\LazyPromise` object is constructed by providing the constructor with a function that creates a promise that is only called once the result of the promise is requested. That is, the function creating the promise is not called until a callback using the resolution value of the promise is registered using `then()`, `done()`, etc. Lazy promises provide an easy way to perform operations only as needed for a computation. `Icicle\Promise\LazyPromise` implements `Icicle\Promise\PromiseInterface`, therefore they can be treated like any other promise.
+A lazy promise is created by calling the function `Icicle\Promise\lazy()`, passing another function as an argument that creates a promise that is only called once the result of the promise is requested. That is, the function creating the promise is not called until a callback using the resolution value of the promise is registered using `then()`, `done()`, etc. Lazy promises provide an easy way to perform operations only as needed for a computation. The promise returned from this function may be treated like any other promise.
 
 ```php
-use Icicle\Promise\LazyPromise;
+use Icicle\Promise;
 
 $promisor = function () {
     $promise = doSomethingAsynchronously(); // Function returning a promise.
@@ -179,7 +179,7 @@ $promisor = function () {
     });
 };
 
-$lazy = new LazyPromise($promisor); // $promiser will not be called at this point.
+$lazy = Promise\lazy($promisor); // $promiser will not be called at this point.
 
 // Other code...
 
@@ -197,18 +197,18 @@ $lazy->done(
 ### resolve()
 
 ```php
-PromiseInterface Promise::resolve(mixed $value = null)
+PromiseInterface Promise\resolve(mixed $value = null)
 ```
 
-This static method returns a fulfilled promise using the given value. There are two possible outcomes depending on the type of the passed value: (1) `Icicle\Promise\PromiseInterface`: The promise is returned without modification. (2) All other types: A fulfilled promise is returned using the given value as the result.
+This function returns a fulfilled promise using the given value. There are two possible outcomes depending on the type of the passed value: (1) `Icicle\Promise\PromiseInterface`: The promise is returned without modification. (2) All other types: A fulfilled promise is returned using the given value as the result.
 
 ### reject()
 
 ```php
-PromiseInterface Promise::reject(mixed $reason = null)
+PromiseInterface Promise\reject(mixed $reason = null)
 ```
 
-This static method returns a rejected promise using the given reason. If `$reason` is not an exception, an instance of `Icicle\Promise\Exception\RejectedException` is created using the reason.
+This function returns a rejected promise using the given reason. If `$reason` is not an exception, an instance of `Icicle\Promise\Exception\RejectedException` is created using the reason.
 
 ## Interacting with Promises
 
@@ -219,7 +219,7 @@ All promise objects implement `Icicle\Promise\PromiseInterface`, which provides 
 #### then()
 
 ```php
-PromiseInterface $promiseInterface->then(
+PromiseInterface PromiseInterface::then(
     callable<mixed (mixed $value)> $onFulfilled = null,
     callable<mixed (Exception $exception)> $onRejected = null
 )
@@ -232,7 +232,7 @@ This method is the primary way to register callbacks that receive either the val
 #### done()
 
 ```php
-void $promiseInterface->done(
+void PromiseInterface::done(
     callable<void (mixed $value)> $onFulfilled = null,
     callable<void (Exception $exception)> $onRejected = null
 )
@@ -245,7 +245,7 @@ This method registers callbacks that should either consume promised values or ha
 #### cancel()
 
 ```php
-void $promiseInterface->cancel(mixed $reason = null)
+void PromiseInterface::cancel(mixed $reason = null)
 ```
 
 Cancels the promise with the given reason (If `$reason` is not an exception, an instance of `Icicle\Promise\Exception\CancelledException` is created using the reason.). Canceling a promise rejects the promise with the given exception and calls the cancellation callback if one was provided when the promise was created. The parent promise is also cancelled if no other children of that parent have been created.
@@ -255,7 +255,7 @@ Cancels the promise with the given reason (If `$reason` is not an exception, an 
 #### timeout()
 
 ```php
-PromiseInterface $promiseInterface->timeout(float $timeout, mixed $reason = null)
+PromiseInterface PromiseInterface::timeout(float $timeout, mixed $reason = null)
 ```
 
 Returns a promise that is rejected in `$timeout` seconds with the given exception (If `$reason` is not an exception, an instance of `Icicle\Promise\Exception\TimeoutException` is created using the reason.) if the promise is not resolved before that time. When the promise resolves, the returned promise is fulfilled or rejected with the same value.
@@ -265,7 +265,7 @@ Returns a promise that is rejected in `$timeout` seconds with the given exceptio
 #### delay()
 
 ```php
-PromiseInterface $promiseInterface->delay(float $time)
+PromiseInterface PromiseInterface::delay(float $time)
 ```
 
 Returns a promise that is fulfilled $time seconds after this promise is fulfilled. If the promise is rejected, the returned promise is immediately rejected.
@@ -275,7 +275,7 @@ Returns a promise that is fulfilled $time seconds after this promise is fulfille
 #### capture()
 
 ```php
-PromiseInterface $promiseInterface->capture(callable<mixed (Exception $exception)> $onRejected)
+PromiseInterface PromiseInterface::capture(callable<mixed (Exception $exception)> $onRejected)
 ```
 
 Assigns a callback function that is called when the promise is rejected. If a type-hint is defined on the callable (e.g.: `function (RuntimeException $exception) { /* ... */ }`, then the function will only be called if the exception is an instance of the type-hinted exception.
@@ -294,7 +294,7 @@ $promise2 = $promise1->capture(function (RuntimeException $exception) {
 #### tap()
 
 ```php
-PromiseInterface $promiseInterface->tap(callable<void (mixed $value)> $onFulfilled)
+PromiseInterface PromiseInterface::tap(callable<void (mixed $value)> $onFulfilled)
 ```
 
 Calls the given function with the value used to fulfill the promise, then fulfills the returned promise with the same value. If the promise is rejected, the returned promise is also rejected and $onFulfilled is not called. If `$onFulfilled` throws an exception, the returned promise is rejected with the thrown exception. The return value of `$onFulfilled` is not used.
@@ -304,7 +304,7 @@ Calls the given function with the value used to fulfill the promise, then fulfil
 #### cleanup()
 
 ```php
-PromiseInterface $promiseInterface->cleanup(callable<void function (mixed $value)> $onResolved)
+PromiseInterface PromiseInterface::cleanup(callable<void function (mixed $value)> $onResolved)
 ```
 
 The callback given to this function will be called if the promise is fulfilled or rejected. The callback is called with no arguments. If the callback does not throw, the returned promise is resolved in the same way as the original promise. That is, it is fulfilled or rejected with the same value or exception. If `$onResolved` throws an exception, the returned promise is rejected with the thrown exception. The return value of `$onResolved` is not used.
@@ -314,7 +314,7 @@ The callback given to this function will be called if the promise is fulfilled o
 #### splat()
 
 ```php
-PromiseInterface $promiseInterface->splat(callable<mixed function (mixed ...$args)> $onFulfilled)
+PromiseInterface PromiseInterface::splat(callable<mixed function (mixed ...$args)> $onFulfilled)
 ```
 
 If a promise fulfills with an array or `Traversable`, this method uses the elements of the array (or each value of the `Traversable`) as arguments to the given callback function similar to the `...` (splat) operator. If the promise does not fulfill with an array or `Traversable`, the returned promise is rejected with an instance of `\Icicle\Promise\Exception\TypeException`. Otherwise the returned promise is resolved as though the callback function was registered with `then()`. If the promise is rejected, the returned promise is also rejected.
@@ -324,7 +324,7 @@ If a promise fulfills with an array or `Traversable`, this method uses the eleme
 #### isPending()
 
 ```php
-bool $promiseInterface->isPending()
+bool PromiseInterface::isPending()
 ```
 
 Determines if the promise has been resolved.
@@ -334,7 +334,7 @@ Determines if the promise has been resolved.
 #### isFulfilled()
 
 ```php
-bool $promiseInterface->isFulfilled()
+bool PromiseInterface::isFulfilled()
 ```
 
 Determines if the promise has been fulfilled.
@@ -344,7 +344,7 @@ Determines if the promise has been fulfilled.
 #### isRejected()
 
 ```php
-bool $promiseInterface->isRejected()
+bool PromiseInterface::isRejected()
 ```
 
 Determines if the promise has been rejected.
@@ -354,19 +354,19 @@ Determines if the promise has been rejected.
 #### getResult()
 
 ```php
-mixed $promiseInterface->getResult()
+mixed PromiseInterface::getResult()
 ```
 
 Returns the value of a fulfilled or rejected promise if it has been resolved, otherwise it throws `Icicle\Promise\Exception\UnresolvedException`. Note that this function generally should not be used to access the resolution value of a promise, but is provided for testing or unusual situations.
 
 ### Combining Promises
 
-The `Icicle\Promise\Promise` class contains several static methods performing operations on sets of promises. All methods in this section are designed so most of their parameters may either be promises or values (or an array containing any combination of promises and values). `Icicle\Promise\Promise::resolve()` is used on all values to create promises.
+The `Icicle\Promise` namespace contains several functions for performing operations on sets of promises. All functions in this section are designed so most of their parameters may either be promises or values (or an array containing any combination of promises and values). `Icicle\Promise\resolve()` is used on all values to create promises.
 
 #### settle()
 
 ```php
-PromiseInterface Promise::settle(mixed[] $promises)
+PromiseInterface Promise\settle(mixed[] $promises)
 ```
 
 Returns a promise that is resolved when all promises are resolved. The returned promise will not reject by itself (only if cancelled). Returned promise is fulfilled with an array of resolved promises, with keys identical and corresponding to the original given array. The `$promises` array may contain any combination of promises or values.
@@ -376,7 +376,7 @@ Returns a promise that is resolved when all promises are resolved. The returned 
 #### join()
 
 ```php
-PromiseInterface Promise::join(mixed[] $promises)
+PromiseInterface Promise\join(mixed[] $promises)
 ```
 
 Returns a promise that is fulfilled when all promises are fulfilled, and rejected if any promise is rejected. Returned promise is fulfilled with an array of values used to fulfill each contained promise, with keys corresponding to the array of promises or values. The `$promises` array may contain any combination of promises or values.
@@ -386,7 +386,7 @@ Returns a promise that is fulfilled when all promises are fulfilled, and rejecte
 #### any()
 
 ```php
-PromiseInterface Promise::any(mixed[] $promises)
+PromiseInterface Promise\any(mixed[] $promises)
 ```
 
 Returns a promise that is fulfilled when any promise is fulfilled, and rejected only if all promises are rejected. The `$promises` array may contain any combination of promises or values.
@@ -396,7 +396,7 @@ Returns a promise that is fulfilled when any promise is fulfilled, and rejected 
 #### some()
 
 ```php
-PromiseInterface Promise::some(mixed[] $promises, int $required)
+PromiseInterface Promise\some(mixed[] $promises, int $required)
 ```
 
 Returns a promise that is fulfilled when $required number of promises are fulfilled. The promise is rejected if `$required` number of promises can no longer be fulfilled. The `$promises` array may contain any combination of promises or values.
@@ -406,7 +406,7 @@ Returns a promise that is fulfilled when $required number of promises are fulfil
 #### choose()
 
 ```php
-PromiseInterface Promise::choose(mixed[] $promises)
+PromiseInterface Promise\choose(mixed[] $promises)
 ```
 
 Returns a promise that is fulfilled or rejected when the first promise is fulfilled or rejected. The `$promises` array may contain any combination of promises or values.
@@ -416,7 +416,10 @@ Returns a promise that is fulfilled or rejected when the first promise is fulfil
 #### map()
 
 ```php
-PromiseInterface[] Promise::map(mixed[] $promises, callable<mixed (mixed $value)> $callback)[]
+PromiseInterface[] Promise\map(
+    callable<mixed (mixed $value)> $callback,
+    mixed[] $promises'
+)
 ```
 
 Maps the callback to each promise as it is fulfilled. Returns an array of promises resolved by the return callback value of the callback function. The callback may return promises or throw exceptions to reject promises in the array. If a promise in the passed array rejects, the callback will not be called and the promise in the array is rejected for the same reason. The `$promises` array may contain any combination of promises or values. Tip: Use the `join()` or `settle()` method to determine when all promises in the array have been resolved.
@@ -426,7 +429,7 @@ Maps the callback to each promise as it is fulfilled. Returns an array of promis
 #### reduce()
 
 ```php
-PromiseInterface Promise::reduce(
+PromiseInterface Promise\reduce(
     mixed[] $promises,
     callable<mixed (mixed $carry)> $callback,
     mixed $initial = null
@@ -440,7 +443,7 @@ Reduce function similar to `array_reduce()`, only it works on promises and/or va
 #### iterate()
 
 ```php
-PromiseInterface Promise::iterate(
+PromiseInterface Promise\iterate(
     callable<mixed (mixed $carry)> $worker,
     callable<bool (mixed $carry)> $predicate,
     mixed $seed = null
@@ -454,7 +457,10 @@ Calls `$worker` using the return value of the previous call until `$predicate` r
 #### retry()
 
 ```php
-PromiseInterface Promise::retry(callable<mixed ()> $promisor, callable<bool (Exception $exception)> $onRejected)
+PromiseInterface Promise\retry(
+    callable<mixed ()> $promisor,
+    callable<bool (Exception $exception)> $onRejected
+)
 ```
 
 Continuously calls `$promisor`, a function that should return a promise (though it can actually return any type of value). If the promise returned by `$promisor` is rejected, `$onRejected` is called with the rejection exception. If `$onRejected` returns a falsey value, `$promisor` is called again to retry the operation, otherwise the promise returned by `retry()` is rejected with the same exception. Once the promise returned by `$promisor` is fulfilled, the promise returned by `retry()` is fulfilled with the same value. If either `$promisor` or `$onRejected` throw an exception, the promise returned by `retry()` is rejected with that exception.
@@ -466,7 +472,9 @@ The `Promise` class also contains two static methods for transforming a function
 #### lift()
 
 ```php
-callable<PromiseInterface (mixed ...$args)> Promise::lift(callable<mixed (mixed ...$args)> $worker)
+callable<PromiseInterface (mixed ...$args)> Promise\lift(
+    callable<mixed (mixed ...$args)> $worker
+)
 ```
 
 Wraps the given callable `$worker` in a promise aware function that takes the same number of arguments as `$worker`, but those arguments may be promises for the future argument value or just values. The returned function will return a promise for the return value of `$worker` and will never throw. The `$worker` function will not be called until each promise given as an argument is fulfilled. If any promise provided as an argument rejects, the promise returned by the returned function will be rejected for the same reason. The promise is fulfilled with the return value of `$worker` or rejected if `$worker` throws.
@@ -476,7 +484,7 @@ Wraps the given callable `$worker` in a promise aware function that takes the sa
 #### promisify()
 
 ```php
-callable<PromiseInterface (mixed ...$args)> Promise::promisify(
+callable<PromiseInterface (mixed ...$args)> Promise\promisify(
     callable<mixed (mixed ...$args)> $worker,
     int $index = 0
 )
@@ -490,7 +498,7 @@ array of the parameters that would have been passed to the callback function. Th
 #### adapt()
 
 ```php
-PromiseInterface Promise::adapt(object $thenable)
+PromiseInterface Promise\adapt(object $thenable)
 ```
 
 Adapts any object with a `then(callable $onFulfilled, callable $onRejected)` method to an promise implementing `Icicle\Promise\PromiseInterface`. This allows Icicle to use promises or futures generated by other libraries.
@@ -562,7 +570,7 @@ While this example is contrived, this behavior can have significant consequences
 ### Promise Chaining
 
 ```php
-use Icicle\Loop\Loop;
+use Icicle\Loop;
 use Icicle\Promise\Deferred;
 
 $deferred = new Deferred();
@@ -592,7 +600,7 @@ $deferred->getPromise()
 
 $deferred->resolve(0); // Echos "Result: 0"
 
-Loop::run();
+Loop\run();
 ```
 In the example above, resolving the promise with `0` causes the first callback to throw an exception. This exception is used to reject the returned promise. No rejection callback was registered on the promise returned from the first call to `then()`, so that promise is automatically rejected with the same exception. The promise returned from the second call to `then()` had a rejection callback registered using `capture()` with a type-hint of `RuntimeException`, which matches the type of the thrown exception, so the callback is invoked. That callback returns `0`, fulfilling the promise returned from `capture()` with that value. The promise returned from `capture()` had a fulfillment and rejection callback registered with `done()`. Since the promise was resolved with `0`, the fulfillment callback is invoked, echoing `Result: 0`.
 
@@ -601,7 +609,7 @@ In the example above, resolving the promise with `0` causes the first callback t
 ```php
 use Icicle\Dns\Executor\Executor;
 use Icicle\Dns\Resolver\Resolver;
-use Icicle\Loop\Loop;
+use Icicle\Loop;
 use Icicle\Socket\Client\ClientInterface;
 use Icicle\Socket\Client\Connector;
 
@@ -626,7 +634,7 @@ $promise2->done(
     }
 );
 
-Loop::run();
+Loop\run();
 ```
 
 In the example above, the `resolve()` method of `$resolver` and the `connect()` method of `$connector` both return promises. `$promise1` created by `resolve()` will either be fulfilled or rejected:
@@ -645,7 +653,7 @@ Error handling with promises comes down to a simple rule: Call `done()` on the p
 Promise resolution is handled iteratively, so there is no concern of overflowing the call stack regardless of how deep the chain may have become. The example below demonstrates how a chain of 100 promises maintains a constant call stack size when the registered callbacks are invoked.
 
 ```php
-use Icicle\Loop\Loop;
+use Icicle\Loop;
 use Icicle\Promise\Deferred;
 
 $deferred = new Deferred();
@@ -660,7 +668,7 @@ for ($i = 0; $i < 100; ++$i) {
 
 $deferred->resolve(1);
 
-Loop::run();
+Loop\run();
 ```
 
 When a promise is resolved with another promise the original promise transfers the responsibility of invoking registered callbacks to the promise used for resolution. A promise may be fulfilled any number of times with another promise, and the call stack will not overflow when the promise is eventually resolved.

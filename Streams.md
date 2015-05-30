@@ -25,16 +25,10 @@ Streams represent a common promise-based API that may be implemented by classes 
 Prototypes for object instance methods are described below using the following syntax:
 
 ```php
-ReturnType $classOrInterfaceName->methodName(ArgumentType $arg1, ArgumentType $arg2)
+ReturnType ClassOrInterfaceName::methodName(ArgumentType $arg1, ArgumentType $arg2)
 ```
 
-Prototypes for static methods are described below using the following syntax:
-
-```php
-ReturnType ClassName::methodName(ArgumentType $arg1, ArgumentType $arg2)
-```
-
-Note that references in the prototypes below to `PromiseInterface` refer to `Icicle\Promise\PromiseInterface` (see the [Promise API documentation](../Promise) for more information).
+Note that references in the prototypes below to `PromiseInterface` refer to `Icicle\Promise\PromiseInterface` (see the [Promise API documentation](../Promises) for more information).
 
 ## StreamInterface
 
@@ -43,7 +37,7 @@ All other stream interfaces extend this basic interface.
 #### isOpen()
 
 ```php
-bool $streamInterface->isOpen()
+bool StreamInterface::isOpen()
 ```
 
 Determines if the stream is still open. A closed stream will be neither readable or writable.
@@ -53,7 +47,7 @@ Determines if the stream is still open. A closed stream will be neither readable
 #### close()
 
 ```php
-void $streamInterface->close()
+void StreamInterface::close()
 ```
 
 Closes the stream. Once closed, a stream will no longer be readable or writable.
@@ -63,7 +57,7 @@ Closes the stream. Once closed, a stream will no longer be readable or writable.
 #### read()
 
 ```php
-PromiseInterface $readableStreamInterface->read(
+PromiseInterface ReadableStreamInterface::read(
     int|null $length = null,
     string|int|null $byte = null
 )
@@ -83,7 +77,7 @@ Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been cl
 #### pipe()
 
 ```php
-PromiseInterface $readableStreamInterface->pipe(
+PromiseInterface ReadableStreamInterface::pipe(
     WritableStreamInterface $stream,
     bool $endOnClose = true,
     int|null $length = null,
@@ -105,7 +99,7 @@ Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been cl
 #### isReadable()
 
 ```php
-bool $readableStreamInterface->isReadable()
+bool ReadableStreamInterface::isReadable()
 ```
 
 Determines if the stream is readable.
@@ -115,7 +109,7 @@ Determines if the stream is readable.
 #### write()
 
 ```php
-PromiseInterface $writableStreamInterface->write(string $data)
+PromiseInterface WritableStreamInterface::write(string $data)
 ```
 
 Writes the given data to the stream. Returns a promise that is fulfilled with the number of bytes written once that data has successfully been written to the stream.
@@ -131,7 +125,7 @@ Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been cl
 #### end()
 
 ```php
-PromiseInterface $writableStreamInterface->end(string|null $data = null)
+PromiseInterface WritableStreamInterface::end(string|null $data = null)
 ```
 
 Writes the given data to the stream then immediately closes the stream by calling `close()`.
@@ -147,7 +141,7 @@ Rejected | `Icicle\Stream\Exception\ClosedException` | If the stream has been cl
 #### isWritable()
 
 ```php
-bool $writableStreamInterface->isWritable()
+bool WritableStreamInterface::isWritable()
 ```
 
 Determines if the stream is writable.
@@ -163,7 +157,7 @@ A duplex stream is both readable and writable. `Icicle\Stream\DuplexStreamInterf
 Anything written to an instance of `Icicle\Stream\Stream` is immediately readable.
 
 ```php
-use Icicle\Loop\Loop;
+use Icicle\Loop;
 use Icicle\Stream\Stream;
 
 $stream = new Stream();
@@ -177,5 +171,5 @@ $stream
         echo $data; // Echoes "This is just a test."
     });
 
-Loop::run();
+Loop\run();
 ```
