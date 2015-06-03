@@ -11,7 +11,7 @@ Callback functions registered to promises are always [invoked asynchronously](#a
 - [Creating a Promise](#creating-a-promise)
     - [Promise](#promise)
     - [Deferred](#deferred)
-    - [LazyPromise](#lazypromise)
+    - [Lazy Promise](#lazy-promise)
     - [resolve()](#resolve)
     - [reject()](#reject)
 - [Interacting with Promises](#interacting-with-promises)
@@ -21,7 +21,7 @@ Callback functions registered to promises are always [invoked asynchronously](#a
         - [cancel()](#cancel) - Cancels the promise.
         - [timeout()](#timeout) - Cancels the promise after a given amount of time if unresolved.
         - [delay()](#delay) - Returns a promise that is fulfilled after a delay.
-        - [capture()](#capture) - Captures specific rejection exceptions.
+        - [capture()](#capture) - Catches (captures) specific rejection exceptions.
         - [tap()](#tap) - Provides access to the fulfillment value of a promise without changing it.
         - [cleanup()](#cleanup) - Calls the given callback when the promise is resolved.
         - [splat()](#splat) - Uses a promise fulfilled by an array or `Traversable` as arguments to the given callback.
@@ -75,6 +75,8 @@ callable<ReturnType (ArgumentType $arg1, ArgumentType $arg2)>
 
 Promises can be created in a few different ways depending on your needs. All promises implement `Icicle\Promise\PromiseInterface`, which is described in the section on [interacting with promises](#interacting-with-promises).
 
+*Note that it is rare to need to create a promise instance yourself in Icicle. Usually a promise is created by calling a method or function that returns a promise or by creating a [Coroutine](https://github.com/icicleio/Icicle/wiki/Coroutines), which are also promises.*
+
 ### Promise
 
 When a `Icicle\Promise\Promise` object is created, it invokes a resolver function given to the constructor with the following prototype: `callable<void (callable (void (mixed $value = null) $resolve, callable (void (Exception $exception) $reject>`. The resolver function initiates the (asynchronous) computation, calling the `$resolve($value = null)` function with the resolution value or `$reject(mixed $reason)` with an exception. An optional cancellation function with the prototype `callable<void Exception $exception>` can also be provided that is called if the promise is cancelled.
@@ -84,7 +86,8 @@ use Icicle\Promise\Promise;
 
 $resolver = function ($resolve, $reject) {
     // Initiate asynchronous computation.
-    // $resolve and $reject can be directly called or passed as callbacks to other functions.
+    // $resolve and $reject can be directly called
+    // or passed as callbacks to other functions.
     $resolve($result);
 };
 
@@ -118,10 +121,13 @@ $promise = new Promise(
         );
         
         if (!$client || $errno) {
-            throw new Exception('Could not connect to DNS server.'); // Rejects promise.
+            // Rejects promise.
+            throw new Exception('Could not connect to DNS server.');
         }
         
-        $await = Loop\await($client, function ($client, $expired) use (&$await, $resolve, $reject) {
+        $await = Loop\await($client, function ($client, $expired) use (
+                &$await, $resolve, $reject
+            ) {
             if ($expired) {
                 $reject('Connecting to the DNS server timed out.');
             } else {
@@ -165,7 +171,7 @@ $promise = $deferred->getPromise();
 
 Other objects can be created that can act like a deferred by implementing `Icicle\Promise\PromisorInterface`.
 
-### LazyPromise
+### Lazy Promise
 
 A lazy promise is created by calling the function `Icicle\Promise\lazy()`, passing another function as an argument that creates a promise that is only called once the result of the promise is requested. That is, the function creating the promise is not called until a callback using the resolution value of the promise is registered using `then()`, `done()`, etc. Lazy promises provide an easy way to perform operations only as needed for a computation. The promise returned from this function may be treated like any other promise.
 
@@ -179,7 +185,7 @@ $promisor = function () {
     });
 };
 
-$lazy = Promise\lazy($promisor); // $promiser will not be called at this point.
+$lazy = Promise\lazy($promisor); // $promiser will not be called here.
 
 // Other code...
 
@@ -200,7 +206,9 @@ $lazy->done(
 PromiseInterface Promise\resolve(mixed $value = null)
 ```
 
-This function returns a fulfilled promise using the given value. There are two possible outcomes depending on the type of the passed value: (1) `Icicle\Promise\PromiseInterface`: The promise is returned without modification. (2) All other types: A fulfilled promise is returned using the given value as the result.
+The `Icicle\Promise\resolve()` function returns a fulfilled promise using the given value. There are two possible outcomes depending on the type of the passed value: 
+    1. `Icicle\Promise\PromiseInterface`: The promise is returned without modification.
+    2. All other types: A fulfilled promise is returned using the given value as the result.
 
 ### reject()
 
@@ -208,7 +216,7 @@ This function returns a fulfilled promise using the given value. There are two p
 PromiseInterface Promise\reject(mixed $reason = null)
 ```
 
-This function returns a rejected promise using the given reason. If `$reason` is not an exception, an instance of `Icicle\Promise\Exception\RejectedException` is created using the reason.
+The `Icicle\Promise\reject()` function returns a rejected promise using the given reason. If `$reason` is not an exception, an instance of `Icicle\Promise\Exception\RejectedException` is created using the reason.
 
 ## Interacting with Promises
 
@@ -255,7 +263,10 @@ Cancels the promise with the given reason (If `$reason` is not an exception, an 
 #### timeout()
 
 ```php
-PromiseInterface PromiseInterface::timeout(float $timeout, mixed $reason = null)
+PromiseInterface PromiseInterface::timeout(
+    float $timeout,
+    mixed $reason = null
+)
 ```
 
 Returns a promise that is rejected in `$timeout` seconds with the given exception (If `$reason` is not an exception, an instance of `Icicle\Promise\Exception\TimeoutException` is created using the reason.) if the promise is not resolved before that time. When the promise resolves, the returned promise is fulfilled or rejected with the same value.
@@ -275,7 +286,9 @@ Returns a promise that is fulfilled $time seconds after this promise is fulfille
 #### capture()
 
 ```php
-PromiseInterface PromiseInterface::capture(callable<mixed (Exception $exception)> $onRejected)
+PromiseInterface PromiseInterface::capture(
+    callable<mixed (Exception $exception)> $onRejected
+)
 ```
 
 Assigns a callback function that is called when the promise is rejected. If a type-hint is defined on the callable (e.g.: `function (RuntimeException $exception) { /* ... */ }`, then the function will only be called if the exception is an instance of the type-hinted exception.
@@ -294,7 +307,9 @@ $promise2 = $promise1->capture(function (RuntimeException $exception) {
 #### tap()
 
 ```php
-PromiseInterface PromiseInterface::tap(callable<void (mixed $value)> $onFulfilled)
+PromiseInterface PromiseInterface::tap(
+    callable<void (mixed $value)> $onFulfilled
+)
 ```
 
 Calls the given function with the value used to fulfill the promise, then fulfills the returned promise with the same value. If the promise is rejected, the returned promise is also rejected and $onFulfilled is not called. If `$onFulfilled` throws an exception, the returned promise is rejected with the thrown exception. The return value of `$onFulfilled` is not used.
@@ -304,7 +319,9 @@ Calls the given function with the value used to fulfill the promise, then fulfil
 #### cleanup()
 
 ```php
-PromiseInterface PromiseInterface::cleanup(callable<void function (mixed $value)> $onResolved)
+PromiseInterface PromiseInterface::cleanup(
+    callable<void function (mixed $value)> $onResolved
+)
 ```
 
 The callback given to this function will be called if the promise is fulfilled or rejected. The callback is called with no arguments. If the callback does not throw, the returned promise is resolved in the same way as the original promise. That is, it is fulfilled or rejected with the same value or exception. If `$onResolved` throws an exception, the returned promise is rejected with the thrown exception. The return value of `$onResolved` is not used.
@@ -314,7 +331,9 @@ The callback given to this function will be called if the promise is fulfilled o
 #### splat()
 
 ```php
-PromiseInterface PromiseInterface::splat(callable<mixed function (mixed ...$args)> $onFulfilled)
+PromiseInterface PromiseInterface::splat(
+    callable<mixed function (mixed ...$args)> $onFulfilled
+)
 ```
 
 If a promise fulfills with an array or `Traversable`, this method uses the elements of the array (or each value of the `Traversable`) as arguments to the given callback function similar to the `...` (splat) operator. If the promise does not fulfill with an array or `Traversable`, the returned promise is rejected with an instance of `\Icicle\Promise\Exception\TypeException`. Otherwise the returned promise is resolved as though the callback function was registered with `then()`. If the promise is rejected, the returned promise is also rejected.
@@ -418,7 +437,7 @@ Returns a promise that is fulfilled or rejected when the first promise is fulfil
 ```php
 PromiseInterface[] Promise\map(
     callable<mixed (mixed $value)> $callback,
-    mixed[] $promises'
+    mixed[] $promises
 )
 ```
 

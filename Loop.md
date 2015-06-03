@@ -75,7 +75,7 @@ The functions available in `Icicle\Loop` (abbreviated to `Loop` in the function 
 #### loop()
 
 ```php
-void Loop\loop(LoopInterface $loop = null)
+LoopInterface Loop\loop(LoopInterface $loop = null)
 ```
 
 This function accesses the active event loop or, if called with an instance of `Icicle\Loop\LoopInterface`, allows any particular or custom implementation of `Icicle\Loop\LoopInterface` to be used as the event loop. If specifying an event loop, this function should be called before any code that would access the event loop, otherwise a `Icicle\Loop\Exception\InitializedException` will be thrown since the default factory would have already created an event loop.
@@ -133,7 +133,10 @@ Sets the maximum number of scheduled functions to execute on each turn of the ev
 #### poll()
 
 ```php
-SocketEventInterface Loop\poll(resource $socket, callable<void (resource $socket, bool $expired)>)
+SocketEventInterface Loop\poll(
+    resource $socket,
+    callable<void (resource $socket, bool $expired)>
+)
 ```
 
 Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream socket that will listen for data to become available on the socket.
@@ -141,7 +144,10 @@ Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream
 #### await()
 
 ```php
-SocketEventInterface Loop\await(resource $socket, callable<void (resource $socket, bool $expired)>)
+SocketEventInterface Loop\await(
+    resource $socket,
+    callable<void (resource $socket, bool $expired)>
+)
 ```
 
 Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream socket that will listen for the ability to write to the socket.
@@ -149,7 +155,11 @@ Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream
 #### timer()
 
 ```php
-TimerInterface Loop\timer(float $interval, callable<void (mixed ...$args)> $callback, mixed ...$args)
+TimerInterface Loop\timer(
+    float $interval,
+    callable<void (mixed ...$args)> $callback,
+    mixed ...$args
+)
 ```
 
 Creates a timer that calls the function `$callback` with the given arguments after `$interval` seconds have elapsed. The number of seconds can have a decimal component (e.g., `1.2` to execute the callback in 1.2 seconds). Returns an `Icicle\Loop\Events\TimerInterface` object.
@@ -157,7 +167,11 @@ Creates a timer that calls the function `$callback` with the given arguments aft
 #### periodic()
 
 ```php
-TimerInterface Loop\periodic(float $interval, callable<void (mixed ...$args)> $callback, mixed ...$args)
+TimerInterface Loop\periodic(
+    float $interval,
+    callable<void (mixed ...$args)> $callback,
+    mixed ...$args
+)
 ```
 
 Creates a timer that calls the function `$callback` with the given arguments every `$interval` seconds until cancelled. The number of seconds can have a decimal component (e.g., `1.2` to execute the callback in 1.2 seconds). Returns an `Icicle\Loop\Events\TimerInterface` object.
@@ -165,7 +179,10 @@ Creates a timer that calls the function `$callback` with the given arguments eve
 #### immediate()
 
 ```php
-ImmediateInterface Loop\immediate(callable<void (mixed ...$args)> $callback, mixed ...$args)
+ImmediateInterface Loop\immediate(
+    callable<void (mixed ...$args)> $callback,
+    mixed ...$args
+)
 ```
 
 Calls the function `$callback` with the given arguments as soon as there are no active events in the loop, only executing one callback per turn of the loop. Returns an `Icicle\Loop\Events\ImmediateInterface` object. Functions are guaranteed to be executed in the order queued.
