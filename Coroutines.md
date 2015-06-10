@@ -1,14 +1,14 @@
 Coroutines are interruptible functions implemented using [Generators](http://www.php.net/manual/en/language.generators.overview.php). A `Generator` usually uses the `yield` keyword to yield a value from a set to implement an iterator. Coroutines use the `yield` keyword to define interruption points. When a coroutine yields a value, execution of the coroutine is temporarily interrupted, allowing other tasks to be run, such as I/O, timers, or other coroutines.
 
-When a coroutine yields a [promise](Promises), execution of the coroutine is interrupted until the promise is resolved. If the promise is fulfilled with a value, the yield statement that yielded the promise will take on the resolved value. For example, `$value = (yield Icicle\Promise\resolve(2.718));` will set `$value` to `2.718` when execution of the coroutine is resumed. If the promise is rejected, the exception used to reject the promise will be thrown into the function at the yield statement. For example, `yield Icicle\Promise\reject(new Exception());` would behave identically to replacing the yield statement with `throw new Exception();`.
+When a coroutine yields a [promise](https://github.com/icicleio/Icicle/wiki/Promises), execution of the coroutine is interrupted until the promise is resolved. If the promise is fulfilled with a value, the yield statement that yielded the promise will take on the resolved value. For example, `$value = (yield Icicle\Promise\resolve(2.718));` will set `$value` to `2.718` when execution of the coroutine is resumed. If the promise is rejected, the exception used to reject the promise will be thrown into the function at the yield statement. For example, `yield Icicle\Promise\reject(new Exception());` would behave identically to replacing the yield statement with `throw new Exception();`.
 
 Note that **no callbacks need to be registered** with the promises yielded in a coroutine and **errors are reported using thrown exceptions**, which will bubble up to the calling context if uncaught in the same way exceptions bubble up in synchronous code.
 
-**`Icicle\Coroutine\Coroutine` instances are also [promises](Promises), implementing `Icicle\Promise\PromiseInterface`.** The coroutine is fulfilled with the last value yielded from the generator (or fulfillment value of the last yielded promise) or rejected if an exception is thrown from the generator. A coroutine may then yield other coroutines, suspending execution until the yielded coroutine has resolved. If a coroutine yields a `Generator`, it will automatically be converted to a `Coroutine` and handled in the same way as a yielded coroutine.
+**`Icicle\Coroutine\Coroutine` instances are also [promises](https://github.com/icicleio/Icicle/wiki/Promises), implementing `Icicle\Promise\PromiseInterface`.** The coroutine is fulfilled with the last value yielded from the generator (or fulfillment value of the last yielded promise) or rejected if an exception is thrown from the generator. A coroutine may then yield other coroutines, suspending execution until the yielded coroutine has resolved. If a coroutine yields a `Generator`, it will automatically be converted to a `Coroutine` and handled in the same way as a yielded coroutine.
 
 ## Documentation
 
-- [Writing Coroutines](#writing-coroutines)
+- [Writing Generators as Coroutines](#writing-generators-as-coroutines)
     - [Basic Coroutine](#basic-coroutine)
     - [Returning Values from Coroutines](#returning-values-from-coroutines)
     - [Throwing Exceptions from Coroutines](#throwing-exceptions-from-coroutines)
@@ -46,7 +46,7 @@ To document the expected prototype of a callback function used as method argumen
 callable<ReturnType (ArgumentType $arg1, ArgumentType $arg2)>
 ```
 
-## Writing Coroutines
+## Writing Generators as Coroutines
 
 Coroutines are created by functions returning a `Generator` that define interruption points using the `yield` keyword. When a coroutine yields a value, execution of the coroutine is temporarily interrupted, allowing other tasks to be run, such as I/O, timers, or other coroutines.
 
@@ -60,7 +60,7 @@ use Icicle\Loop;
 use Icicle\Promise;
 
 $callback = function () {
-    $data = (yield Promise\resolve("Hello world!"));
+    $data = (yield Promise\resolve("Hello, world!"));
     echo $data . "\n";
 });
 
@@ -71,7 +71,7 @@ Loop\run();
 
 ### Returning Values from Coroutines
 
-The `return` keyword cannot be used in generators to return a value, it can only be by itself to halt execution of the generator. Therefore the return value (fulfillment value) of a coroutine is the last value yielded from the coroutine (or fulfillment value of a yielded promise). `return` may be used anytime to halt execution of a coroutine and fulfill with the last yielded value.
+The `return` keyword cannot be used in generators to return a value (note this will be changing in PHP 7 and will be used in the future to return values from coroutines). However, `return` can be used without an expression to halt execution of the generator. The return value (fulfillment value) of a coroutine is the last value yielded from the coroutine (or fulfillment value of a yielded promise). `return` may be used anytime to halt execution of a coroutine and fulfill with the last yielded value.
 
 ```php
 use Icicle\Coroutine\Coroutine;
@@ -97,7 +97,7 @@ Loop\run();
 
 ### Throwing Exceptions from Coroutines
 
-The `throw` keyword can be used within a coroutine in the same way as any other function. Thrown exceptions can be caught within the coroutine itself or bubble up to the calling context.
+The `throw` keyword can be used within a coroutine in the same way as any other function. Thrown exceptions can be caught within the coroutine itself or if uncaught, will reject the coroutine. If calling a coroutine from within another coroutine, the thrown exception will bubble up to the calling context (see section on [calling coroutines within another coroutine](#calling-coroutines-within-another-coroutine)).
 
 ```php
 use Icicle\Coroutine\Coroutine;
@@ -127,7 +127,7 @@ Loop\run();
 
 ### Interrupting Coroutines with Promises
 
-**When a coroutine yields a [promise](Promises), execution of the coroutine is interrupted until the promise is resolved.**
+**When a coroutine yields a [promise](https://github.com/icicleio/Icicle/wiki/Promises), execution of the coroutine is interrupted until the promise is resolved.**
 
 Resolution of a yielded promise results in one of two actions within the coroutine:
 1. If the promise is fulfilled, the statement that yielded the promise will take on the fulfillment value. For example, `$value = (yield Icicle\Promise\resolve(3.14159));` will set `$value` to `3.14159` when execution of the coroutine is resumed.
@@ -232,7 +232,7 @@ Loop\run();
 
 ## Creating Coroutines
 
-The `Icicle\Coroutine\Coroutine` class has several different methods for creating a coroutine depending on your needs.
+A `Coroutine` instance can be created in a few different ways depending on your needs.
 
 ### Coroutine Constructor
 
@@ -247,19 +247,24 @@ As shown in the examples above, a `Icicle\Coroutine\Coroutine` instance can be c
 ### async()
 
 ```php
-callable<CoroutineInterface (mixed ...$args)> Coroutine\async(callable<Generator (mixed ...$args)> $callback)
+callable<CoroutineInterface (mixed ...$args)> Coroutine\async(
+    callable<Generator (mixed ...$args)> $callback
+)
 ```
 
-Returns a callable function that returns a `Icicle\Promise\Coroutine` by calling `$callback` that should return a `Generator` written to be a coroutine. Any arguments given to the returned callable are also passed to `$callback`.
+Returns a `callable` that returns a `Icicle\Coroutine\Coroutine` by calling `$callback` that must return a `Generator` written to be a coroutine. Any arguments given to the returned callable are also passed to `$callback`.
 
 ```php
 use Icicle\Coroutine;
 use Icicle\Loop;
 
 $callback = Coroutine\async(function ($value) {
-    echo '{' . (yield $value + 1) . '}';
-    echo '{' . (yield $value + 2) . '}';
-    echo '{' . (yield $value + 2) . '}';
+    $value = (yield $value + 1);
+    echo '{' . $value . '}';
+    $value = (yield $value + 1);
+    echo '{' . $value . '}';
+    $value = (yield $value + 1);
+    echo '{' . $value . '}';
 });
 
 $callback(10);
@@ -276,7 +281,10 @@ The example above will output `{11}{21}{31}{12}{22}{32}{13}{23}{33}`, demonstrat
 ### create()
 
 ```php
-CoroutineInterface Coroutine\create(callable<Generator (mixed ...$args)> $callback, mixed ...$args)
+CoroutineInterface Coroutine\create(
+    callable<Generator (mixed ...$args)> $callback,
+    mixed ...$args
+)
 ```
 
 Calls the given callback function with the provided arguments. The callback function should return a `Generator` written to be a coroutine.
@@ -285,7 +293,7 @@ Calls the given callback function with the provided arguments. The callback func
 
 `Icicle\Coroutine\Coroutine` implements `Icicle\Coroutine\CoroutineInterface`, which extends `Icicle\Promise\PromiseInterface`. Any methods available on promises are also available on coroutines and a coroutine can be treated just like any other promise.
 
-See the [Promise API documentation](../Promises) for the complete list of the methods available in `Icicle\Promise\PromiseInterface` and the other methods available for working with promises.
+See the [Promise API documentation](https://github.com/icicleio/Icicle/wiki/Promises) for the complete list of the methods available in `Icicle\Promise\PromiseInterface` and the other methods available for working with promises.
 
 ## Cooperation
 
@@ -355,4 +363,4 @@ Determines if the coroutine is currently paused. Note that true is only returned
 void CoroutineInterface::cancel(Exception $exception = null)
 ```
 
-Cancels execution of the coroutine. Once the coroutine reaches a `yield` statement, the given exception is thrown into the coroutine. This continues until the contained coroutine (generator) is no longer valid or the exception is thrown from the coroutine. If no exception is given, an instance of `Icicle\Coroutine\Exception\CancelledException` will be used.
+Cancels execution of the coroutine. If the coroutine is waiting on a promise, that promise is cancelled with the given exception. The exception is then repeatedly thrown into the generator until either the generator is invalid or the generator throws an exception. If no exception is given, an instance of `Icicle\Promise\Exception\CancelledException` will be used.
