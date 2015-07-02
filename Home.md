@@ -4,27 +4,27 @@
 
 Icicle uses [Coroutines](#coroutines) built with [Promises](#promises) to facilitate writing asynchronous code using techniques normally used to write synchronous code, such as returning values and throwing exceptions, instead of using nested callbacks typically found in asynchronous code.
 
+[![Build Status](https://img.shields.io/travis/icicleio/icicle/master.svg?style=flat-square)](https://travis-ci.org/icicleio/icicle)
+[![Coverage Status](https://img.shields.io/coveralls/icicleio/icicle.svg?style=flat-square)](https://coveralls.io/r/icicleio/icicle)
+[![Semantic Version](https://img.shields.io/github/release/icicleio/icicle.svg?style=flat-square)](http://semver.org)
+[![Apache 2 License](https://img.shields.io/packagist/l/icicleio/icicle.svg?style=flat-square)](LICENSE)
 [![@icicleio on Twitter](https://img.shields.io/badge/twitter-%40icicleio-5189c7.svg?style=flat-square)](https://twitter.com/icicleio)
-[![Build Status](https://img.shields.io/travis/icicleio/Icicle/master.svg?style=flat-square)](https://travis-ci.org/icicleio/Icicle)
-[![Coverage Status](https://img.shields.io/coveralls/icicleio/Icicle.svg?style=flat-square)](https://coveralls.io/r/icicleio/Icicle)
-[![Semantic Version](https://img.shields.io/github/release/icicleio/Icicle.svg?style=flat-square)](http://semver.org)
-[![Apache 2 License](https://img.shields.io/packagist/l/icicleio/Icicle.svg?style=flat-square)](LICENSE)
 
-[![Join the chat at https://gitter.im/icicleio/Icicle](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/icicleio/Icicle)
+**Note to php[architect] readers:** Some changes have been made since the article was written. The most significant is that the `Icicle\Loop\Loop` facade class no longer exists and has been replaced by a set of functions in the `Icicle\Loop` namespace. For example, `Icicle\Loop\Loop::run()` has become `Icicle\Loop\run()`. Some methods that returned promises have been changed to be coroutines, returning `Generator` instances that can made into a promise by simply wrapping the method call with `new Icicle\Coroutine\Coroutine(/* ... */)`. This change was made to support `yield from` in PHP 7. See the [changelog](CHANGELOG.md) for more details on the recent changes. The API will be more stable going forward as the first beta of v1.0 has been tagged.
 
 #### Library Components
 
 - [Coroutines](#coroutines): Interruptible functions for building asynchronous code using synchronous coding patterns and error handling.
 - [Promises](#promises): Placeholders for future values of asynchronous operations. Callbacks registered with promises may return values and throw exceptions.
 - [Loop (event loop)](#loop): Used to schedule functions, run timers, handle signals, and poll sockets for pending data or await for space to write.
-- [Streams](#streams): Common interface for reading and writing data.
-- [Sockets](#sockets): Asynchronous stream sockets.
 
 #### Available Components
 
-- [HTTP](https://github.com/icicleio/Http): Asynchronous HTTP server and client (under development).
-- [DNS](https://github.com/icicleio/Dns): Asynchronous DNS resolver and connector.
-- [React Adaptor](https://github.com/icicleio/ReactAdaptor): Adapts the event loop and promises of Icicle to interfaces compatible with components built for React.
+- [Streams](https://github.com/icicleio/stream): Common interface for reading and writing data.
+- [Sockets](https://github.com/icicleio/socket): Asynchronous stream socket server and client.
+- [DNS](https://github.com/icicleio/dns): Asynchronous DNS resolver and connector.
+- [HTTP](https://github.com/icicleio/http): Asynchronous HTTP server and client (under development).
+- [React Adapter](https://github.com/icicleio/react-adaptor): Adapts the event loop and promises of Icicle to interfaces compatible with components built for React.
 
 ##### Requirements
 
@@ -46,7 +46,7 @@ You can also manually edit `composer.json` to add Icicle as a project requiremen
 // composer.json
 {
     "require": {
-        "icicleio/icicle": "0.5.*"
+        "icicleio/icicle": "^0.7"
     }
 }
 ```
@@ -58,9 +58,9 @@ You can also manually edit `composer.json` to add Icicle as a project requiremen
 - [event extension](http://pecl.php.net/package/event): Allows for the most performant event loop implementation.
 - [libevent extension](http://pecl.php.net/package/libevent): Similar to the event extension, it allows for a more performant event loop implementation.
 
-### Example
+#### Example
 
-The example below uses the [HTTP component](https://github.com/icicleio/Http) (under development) to create a simple HTTP server that responds with `Hello, world!` to every request.
+The example below uses the [HTTP component](https://github.com/icicleio/http) (under development) to create a simple HTTP server that responds with `Hello, world!` to every request.
 
 ```php
 #!/usr/bin/env php
@@ -86,7 +86,15 @@ echo "Server running at http://127.0.0.1:8080\n";
 Loop\run();
 ```
 
+#### Documentation and Support
+
+- [Full API Documentation](https://github.com/icicleio/icicle/wiki)
+- [Official Twitter](https://twitter.com/icicleio)
+- [Gitter Chat](https://gitter.im/icicleio/icicle)
+
 ## Promises
+
+**[Promise API documentation](https://github.com/icicleio/icicle/wiki/Promises)**
 
 Icicle implements promises based on the [Promises/A+](http://promisesaplus.com) specification, adding support for cancellation.
 
@@ -100,9 +108,10 @@ The `Icicle\Promise\PromiseInterface::then(callable $onFulfilled = null, callabl
 
 The `Icicle\Promise\PromiseInterface::done(callable $onFulfilled = null, callable $onRejected = null)` method registers callbacks that should either consume promised values or handle errors. No value is returned from `done()`. Values returned by callbacks registered using `done()` are ignored and exceptions thrown from callbacks are re-thrown in an uncatchable way.
 
-*[More on using callbacks to interact with promises...](https://github.com/icicleio/Icicle/wiki/Promises#interacting-with-promises)*
+*[More on using callbacks to interact with promises...](https://github.com/icicleio/icicle/wiki/Promises#interacting-with-promises)*
 
 ```php
+use Icicle\Coroutine\Coroutine;
 use Icicle\Dns\Executor\Executor;
 use Icicle\Dns\Resolver\Resolver;
 use Icicle\Loop;
@@ -111,13 +120,14 @@ use Icicle\Socket\Client\Connector;
 
 $resolver = new Resolver(new Executor('8.8.8.8'));
 
-$promise1 = $resolver->resolve('example.com'); // Method returning a promise.
+// Method returning a Generator used to create a Coroutine (a type of promise)
+$promise1 = new Coroutine($resolver->resolve('example.com')); 
 
 $promise2 = $promise1->then(
     function (array $ips) { // Called if $promise1 is fulfilled.
         $connector = new Connector();
-		return $connector->connect($ips[0], 80); // Method returning a promise.
-		// $promise2 will adopt the state of the promise returned above.
+        return new Coroutine($connector->connect($ips[0], 80)); // Return another promise.
+        // $promise2 will adopt the state of the promise returned above.
     }
 );
 
@@ -138,7 +148,7 @@ The example above uses the [DNS component](https://github.com/icicleio/Dns) to r
 - If `$promise1` is fulfilled, the callback function registered in the call to `$promise1->then()` is executed, using the fulfillment value of `$promise1` as the argument to the function. The callback function then returns the promise from `connect()`. The resolution of `$promise2` will then be determined by the resolution of this returned promise (`$promise2` will adopt the state of the promise returned by `connect()`).
 - If `$promise1` is rejected, `$promise2` is rejected since no `$onRejected` callback was registered in the call to `$promise1->then()`
 
-*[More on promise resolution and propagation...](https://github.com/icicleio/Icicle/wiki/Promises#resolution-and-propagation)*
+*[More on promise resolution and propagation...](https://github.com/icicleio/icicle/wiki/Promises#resolution-and-propagation)*
 
 ##### Brief overview of promise API features
 
@@ -149,9 +159,9 @@ The example above uses the [DNS component](https://github.com/icicleio/Dns) to r
 - Support for promise cancellation.
 - Methods to convert synchronous functions or callback-based functions into functions accepting and returning promises.
 
-**[Promise API documentation](https://github.com/icicleio/Icicle/wiki/Promises)**
-
 ## Coroutines
+
+**[Coroutine API documentation](https://github.com/icicleio/icicle/wiki/Coroutines)**
 
 Coroutines are interruptible functions implemented using [Generators](http://www.php.net/manual/en/language.generators.overview.php). A `Generator` usually uses the `yield` keyword to yield a value from a set to implement an iterator. Coroutines use the `yield` keyword to define interruption points. When a coroutine yields a value, execution of the coroutine is temporarily interrupted, allowing other tasks to be run, such as I/O, timers, or other coroutines.
 
@@ -159,7 +169,7 @@ When a coroutine yields a [promise](#promises), execution of the coroutine is in
 
 Note that **no callbacks need to be registered** with the promises yielded in a coroutine and **errors are reported using thrown exceptions**, which will bubble up to the calling context if uncaught in the same way exceptions bubble up in synchronous code.
 
-The example below creates an `Icicle\Coroutine\Coroutine` instance from a function returning a `Generator`. (`Icicle\Dns\Connector\Connector` in the [DNS component](//github.com/icicleio/Dns) uses a coroutine structured similarly to the one below, except it attempts to connect to other IPs returned from the resolver if the first one fails.)
+The example below creates an `Icicle\Coroutine\Coroutine` instance from a function returning a `Generator`. (`Icicle\Dns\Connector\Connector` in the [DNS component](//github.com/icicleio/dns) uses a coroutine structured similarly to the one below, except it attempts to connect to other IPs returned from the resolver if the first one fails.)
 
 ```php
 use Icicle\Coroutine\Coroutine;
@@ -172,12 +182,12 @@ $generator = function () {
     try {
         $resolver = new Resolver(new Executor('8.8.8.8'));
         
-        // Coroutine pauses until yielded promise is fulfilled or rejected.
+        // This coroutine pauses until yielded coroutine is fulfilled or rejected.
         $ips = (yield $resolver->resolve('example.com'));
 		
         $connector = new Connector();
         
-        // Coroutine pauses again until yielded promise is fulfilled or rejected.
+        // This coroutine pauses again until yielded coroutine is fulfilled or rejected.
         $client = (yield $connector->connect($ips[0], 80));
 		
         echo "Asynchronously connected to example.com:80\n";
@@ -195,9 +205,9 @@ The example above does the same thing as the example in the section on [promises
 
 An `Icicle\Coroutine\Coroutine` object is also a [promise](#promises), implementing `Icicle\Promise\PromiseInterface`. The promise is fulfilled with the last value yielded from the generator (or fulfillment value of the last yielded promise) or rejected if an exception is thrown from the generator. **A coroutine may then yield other coroutines, suspending execution of the calling coroutine until the yielded coroutine has completed execution.** If a coroutine yields a `Generator`, it will automatically be converted to a `Icicle\Coroutine\Coroutine` and handled in the same way as a yielded coroutine.
 
-**[Coroutine API documentation](https://github.com/icicleio/Icicle/wiki/Coroutines)**
-
 ## Loop
+
+**[Loop API documentation](https://github.com/icicleio/icicle/wiki/Loop)**
 
 The event loop schedules functions, runs timers, handles signals, and polls sockets for pending reads and available writes. There are several event loop implementations available depending on what PHP extensions are available. The `Icicle\Loop\SelectLoop` class uses only core PHP functions, so it will work on any PHP installation, but is not as performant as some of the other available implementations. All event loops implement `Icicle\Loop\LoopInterface` and provide the same features.
 
@@ -236,93 +246,3 @@ Fifth.
 Fourth.
 Second.
 ```
-
-**[Loop API documentation](https://github.com/icicleio/Icicle/wiki/Loop)**
-
-## Streams
-
-Streams represent a common promise-based API that may be implemented by classes that read or write sequences of binary data to facilitate interoperability. The stream component defines three interfaces, one of which should be used by all streams.
-
-- `Icicle\Stream\ReadableStreamInterface`: Interface to be used by streams that are only readable.
-- `Icicle\Stream\WritableStreamInterface`: Interface to be used by streams that are only writable.
-- `Icicle\Stream\DuplexStreamInterface`: Interface to be used by streams that are readable and writable. Extends both `Icicle\Stream\ReadableStreamInterface` and `Icicle\Stream\WritableStreamInterface`.
-
-**[Streams API documentation](https://github.com/icicleio/Icicle/wiki/Streams)**
-
-## Sockets
-
-The socket component implements network sockets as promise-based streams, server, and datagram. Creating a server and accepting connections is very simple, requiring only a few lines of code.
-
-The example below implements HTTP server that responds to any request with `Hello world!` implemented using the promise-based server and client provided by the Socket component.
-
-```php
-use Icicle\Loop;
-use Icicle\Socket\Client\ClientInterface;
-use Icicle\Socket\Server\ServerFactory;
-
-$server = (new ServerFactory())->create('localhost', 60000);
-
-$handler = function (ClientInterface $client) use (&$handler, &$error, $server) {
-    $server->accept()->done($handler, $error);
-    
-    $response  = "HTTP/1.1 200 OK\r\n";
-    $response .= "Content-Length: 13\r\n";
-    $response .= "Connection: close\r\n";
-    $response .= "\r\n";
-    $response .= "Hello, world!";
-    
-    $client->end($response);
-};
-
-$error = function (Exception $e) {
-    echo "Error: {$e->getMessage()}\n";
-};
-
-$server->accept()->done($handler, $error);
-
-echo "Server listening on {$server->getAddress()}:{$server->getPort()}\n";
-
-Loop\run();
-```
-
-The example below shows the same HTTP server as above, instead implemented using a coroutine.
-
-```php
-use Icicle\Coroutine\Coroutine;
-use Icicle\Loop;
-use Icicle\Socket\Client\ClientInterface;
-use Icicle\Socket\Server\ServerInterface;
-use Icicle\Socket\Server\ServerFactory;
-
-$server = (new ServerFactory())->create('localhost', 60000);
-
-$generator = function (ServerInterface $server) {
-    echo "Server listening on {$server->getAddress()}:{$server->getPort()}\n";
-    
-    $generator = function (ClientInterface $client) {
-        $response  = "HTTP/1.1 200 OK\r\n";
-        $response .= "Content-Length: 13\r\n";
-        $response .= "Connection: close\r\n";
-        $response .= "\r\n";
-        $response .= "Hello, world!";
-        
-        yield $client->write($response);
-        
-        $client->close();
-    };
-    
-    try {
-        while ($server->isOpen()) {
-            $coroutine = new Coroutine($generator(yield $server->accept()));
-        }
-    } catch (Exception $e) {
-        echo "Error: {$e->getMessage()}\n";
-    }
-};
-
-$coroutine = new Coroutine($generator($server));
-
-Loop\run();
-```
-
-**[Sockets API documentation](https://github.com/icicleio/Icicle/wiki/Sockets)**

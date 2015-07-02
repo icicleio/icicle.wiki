@@ -31,7 +31,7 @@ Callback functions registered to promises are always [invoked asynchronously](#a
         - [getResult()](#getresult) - Gets the result of a resolved promise.
     - [Combining Promises](#combining-promises)
         - [settle()](#settle) - Returns a promise fulfilled when all the given promises are resolved.
-        - [join()](#join) - Returns a promise fulfilled only if all the given promises are fulfilled.
+        - [all()](#all) - Returns a promise fulfilled only if all the given promises are fulfilled.
         - [any()](#any) - Returns a promise fulfilled with by the first promise of a set to fulfill.
         - [some()](#some) - Returns a promise fulfilled when a subset of promises is fulfilled.
         - [choose()](#choose) - Returns a promise with the same resolution as the first promise to resolve.
@@ -41,6 +41,7 @@ Callback functions registered to promises are always [invoked asynchronously](#a
         - [retry()](#retry) - Retries an operation until a callback function returns true.
     - [Using Promises with Other Functions and Libraries](#using-promises-with-other-functions-and-libraries)
         - [lift()](#lift) - Allows an existing function to accept promises as parameters and return a promise.
+        - [wait()](#wait) - Synchronously waits for a promise to resolve.
         - [promisify()](#promisify) - Allows an API using callbacks to return promises instead.
         - [adapt()](#adapt) - Adapts any object with a compatible `then()` method to an Icicle promise.
 - [Resolution and Propagation](#resolution-and-propagation)
@@ -392,10 +393,10 @@ Returns a promise that is resolved when all promises are resolved. The returned 
 
 ---
 
-#### join()
+#### all()
 
 ```php
-PromiseInterface Promise\join(mixed[] $promises)
+PromiseInterface Promise\all(mixed[] $promises)
 ```
 
 Returns a promise that is fulfilled when all promises are fulfilled, and rejected if any promise is rejected. Returned promise is fulfilled with an array of values used to fulfill each contained promise, with keys corresponding to the array of promises or values. The `$promises` array may contain any combination of promises or values.
@@ -441,7 +442,7 @@ PromiseInterface[] Promise\map(
 )
 ```
 
-Maps the callback to each promise as it is fulfilled. Returns an array of promises resolved by the return callback value of the callback function. The callback may return promises or throw exceptions to reject promises in the array. If a promise in the passed array rejects, the callback will not be called and the promise in the array is rejected for the same reason. The `$promises` array may contain any combination of promises or values. Tip: Use the `join()` or `settle()` method to determine when all promises in the array have been resolved.
+Maps the callback to each promise as it is fulfilled. Returns an array of promises resolved by the return callback value of the callback function. The callback may return promises or throw exceptions to reject promises in the array. If a promise in the passed array rejects, the callback will not be called and the promise in the array is rejected for the same reason. The `$promises` array may contain any combination of promises or values. Tip: Use the `all()` or `settle()` functions to determine when all promises in the array have been resolved.
 
 ---
 
@@ -497,6 +498,18 @@ callable<PromiseInterface (mixed ...$args)> Promise\lift(
 ```
 
 Wraps the given callable `$worker` in a promise aware function that takes the same number of arguments as `$worker`, but those arguments may be promises for the future argument value or just values. The returned function will return a promise for the return value of `$worker` and will never throw. The `$worker` function will not be called until each promise given as an argument is fulfilled. If any promise provided as an argument rejects, the promise returned by the returned function will be rejected for the same reason. The promise is fulfilled with the return value of `$worker` or rejected if `$worker` throws.
+
+---
+
+#### wait()
+
+```php
+mixed Promise\wait(PromiseInterface $promise)
+```
+
+This function may be used to synchronously wait for a promise to be resolved. This function should generally not be used within a running event loop, but rather to set up a task (or set of tasks, then use join() or another function to group them) and synchronously wait for the task to complete. Using this function in a running event loop will not block the loop, but it will prevent control from moving past the call to this function and disrupt program flow.
+
+The fulfillment value of the promise is returned or the exception used to reject the promise is thrown from the function.
 
 ---
 
