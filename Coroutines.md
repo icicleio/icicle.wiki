@@ -14,11 +14,12 @@ Note that **no callbacks need to be registered** with the promises yielded in a 
     - [Throwing Exceptions from Coroutines](#throwing-exceptions-from-coroutines)
     - [Interrupting Coroutines with Promises](#interrupting-coroutines-with-promises)
     - [Calling Coroutines Within Another Coroutine](#calling-coroutines-within-another-coroutine)
+    - [Coroutines as Promises](#coroutines-as-promises)
 - [Creating Coroutines](#creating-coroutines)
     - [Coroutine Constructor](#coroutine-constructor)
     - [async()](#async) - Returns a function that returns a coroutine when called.
     - [create()](#create) - Returns a coroutine from a callable returning a `Generator`.
-- [Coroutines as Promises](#coroutines-as-promises)
+- [Coroutine Docblock Annotations](#coroutine-docblock-annotations) - Identifying a coroutine in the code.
 - [Cooperation](#cooperation)
 - [Controlling Execution](#controlling-execution)
     - [pause()](#pause) - Pauses the coroutine at the next `yield` statement.
@@ -31,19 +32,19 @@ Note that **no callbacks need to be registered** with the promises yielded in a 
 Prototypes for object instance methods are described below using the following syntax:
 
 ```php
-ReturnType ClassOrInterfaceName::methodName(ArgumentType $arg1, ArgumentType $arg2)
+ClassOrInterfaceName::methodName(ArgumentType $arg): ReturnType
 ```
 
 Prototypes for functions in a namespace are described below using the following syntax:
 
 ```php
-ReturnType Namespace\functionName(ArgumentType $arg1, ArgumentType $arg2)
+Namespace\functionName(ArgumentType $arg): ReturnType
 ```
 
 To document the expected prototype of a callback function used as method arguments or return types, the documentation below uses the following syntax for `callable` types:
 
 ```php
-callable<ReturnType (ArgumentType $arg1, ArgumentType $arg2)>
+callable<(ArgumentType $arg): ReturnType>
 ```
 
 ## Writing Generators as Coroutines
@@ -230,6 +231,12 @@ $coroutine->then(
 Loop\run();
 ```
 
+## Coroutines as Promises
+
+`Icicle\Coroutine\Coroutine` implements `Icicle\Coroutine\CoroutineInterface`, which extends `Icicle\Promise\PromiseInterface`. **Any methods available on promises are also available on coroutines and a coroutine can be treated just like any other promise.**
+
+See the [Promise API documentation](https://github.com/icicleio/Icicle/wiki/Promises) for the complete list of the methods available in `Icicle\Promise\PromiseInterface` and the other methods available for working with promises.
+
 ## Creating Coroutines
 
 A `Coroutine` instance can be created in a few different ways depending on your needs.
@@ -244,12 +251,12 @@ As shown in the examples above, a `Icicle\Coroutine\Coroutine` instance can be c
 
 ---
 
-### async()
+### wrap()
 
 ```php
-callable<CoroutineInterface (mixed ...$args)> Coroutine\async(
-    callable<Generator (mixed ...$args)> $callback
-)
+Coroutine\wrap(
+    callable<(mixed ...$args): Generator> $callback
+): callable<(mixed ...$args): CoroutineInterface>
 ```
 
 Returns a `callable` that returns a `Icicle\Coroutine\Coroutine` by calling `$callback` that must return a `Generator` written to be a coroutine. Any arguments given to the returned callable are also passed to `$callback`.
@@ -258,7 +265,7 @@ Returns a `callable` that returns a `Icicle\Coroutine\Coroutine` by calling `$ca
 use Icicle\Coroutine;
 use Icicle\Loop;
 
-$callback = Coroutine\async(function ($value) {
+$callback = Coroutine\wrap(function ($value) {
     $value = (yield $value + 1);
     echo '{' . $value . '}';
     $value = (yield $value + 1);
@@ -281,19 +288,39 @@ The example above will output `{11}{21}{31}{12}{22}{32}{13}{23}{33}`, demonstrat
 ### create()
 
 ```php
-CoroutineInterface Coroutine\create(
-    callable<Generator (mixed ...$args)> $callback,
+Coroutine\create(
+    callable<(mixed ...$args): Generator> $callback,
     mixed ...$args
-)
+): CoroutineInterface
 ```
 
 Calls the given callback function with the provided arguments. The callback function should return a `Generator` written to be a coroutine.
 
-## Coroutines as Promises
+## Coroutine Docblock Annotations
 
-`Icicle\Coroutine\Coroutine` implements `Icicle\Coroutine\CoroutineInterface`, which extends `Icicle\Promise\PromiseInterface`. Any methods available on promises are also available on coroutines and a coroutine can be treated just like any other promise.
+Coroutines are labeled using the `@coroutine` docblock annotation. This indicates that the function or method returns a `Generator` that is meant to be used to create a `Coroutine` instance or called within another coroutine using `yield` (or `yield from` in PHP 7).
 
-See the [Promise API documentation](https://github.com/icicleio/Icicle/wiki/Promises) for the complete list of the methods available in `Icicle\Promise\PromiseInterface` and the other methods available for working with promises.
+For example, below is the definition of the function `Icicle\Coroutine\sleep()` including the docblock. This coroutine may be used to pause a coroutine for a given number of seconds. The coroutine is resolved with the number of seconds that were actually slept.
+
+```php
+/**
+ * @coroutine
+ *
+ * @param float $time Time to sleep in seconds.
+ *
+ * @return \Generator
+ *
+ * @resolve float Actual time slept in seconds.
+ */
+function sleep($time): \Generator
+{
+    $start = yield Promise\resolve(microtime(true))->delay($time);
+
+    yield microtime(true) - $start;
+}
+```
+
+The function returns a `Generator`, but the coroutine will eventually resolve to the value given in the `@resolve` annotation. If the coroutine could be rejected, this would be included in `@throws` annotations.
 
 ## Cooperation
 
@@ -321,16 +348,14 @@ The example above will output the string `[1][2][3][1][2][3][1][2][1][2][1][2][1
 
 ## Controlling Execution
 
-Coroutines begin execution after the execution of the code creating the coroutine has left the current scope (i.e., the calling function returns). In other words, coroutine execution begins asynchronously.
-
-To create a coroutine to execute later, create the `Icicle\Coroutine\Coroutine` instance, then immediately call `pause()`. When ready to execute the coroutine, call `resume()`.
+Coroutines begin execution immediately upon construction.
 
 `Icicle\Coroutine\Coroutine` objects have some methods for controlling execution once they are created.
 
 #### pause()
 
 ```php
-void CoroutineInterface::pause()
+CoroutineInterface::pause(): void
 ```
 
 Pauses the coroutine once it reaches a `yield` statement (if executing). If the coroutine was already at a `yield` statement (or has not begun execution), no further code will be executed until resumed with `resume()`. Any promises that the coroutine is currently waiting for will continue to do work to be resolved, but once resolved, the coroutine will not continue until resumed.
@@ -340,7 +365,7 @@ Pauses the coroutine once it reaches a `yield` statement (if executing). If the 
 #### resume()
 
 ```php
-void CoroutineInterface::resume()
+CoroutineInterface::resume(): void
 ```
 
 Resumes the coroutine if it was paused. If the coroutine was waiting for a promise to resolve, the coroutine will not continue execution until the promise has resolved.
@@ -350,7 +375,7 @@ Resumes the coroutine if it was paused. If the coroutine was waiting for a promi
 #### isPaused()
 
 ```php
-bool CoroutineInterface::isPaused()
+CoroutineInterface::isPaused(): bool
 ```
 
 Determines if the coroutine is currently paused. Note that true is only returned if the coroutine was explicitly paused. It does not return true if the coroutine is waiting for a promise to resolve.
@@ -360,7 +385,7 @@ Determines if the coroutine is currently paused. Note that true is only returned
 #### cancel()
 
 ```php
-void CoroutineInterface::cancel(Exception $exception = null)
+CoroutineInterface::cancel(mixed $reason = null): void
 ```
 
-Cancels execution of the coroutine. If the coroutine is waiting on a promise, that promise is cancelled with the given exception. The exception is then repeatedly thrown into the generator until either the generator is invalid or the generator throws an exception. If no exception is given, an instance of `Icicle\Promise\Exception\CancelledException` will be used.
+Cancels execution of the coroutine. If the coroutine is waiting on a promise, that promise is cancelled with the given exception. If no exception is given, an instance of `Icicle\Promise\Exception\CancelledException` will be used.

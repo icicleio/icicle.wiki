@@ -51,19 +51,19 @@ The Loop component implements an event loop that is used to schedule functions, 
 Prototypes for object instance methods are described below using the following syntax:
 
 ```php
-ReturnType ClassOrInterfaceName::methodName(ArgumentType $arg1, ArgumentType $arg2)
+ClassOrInterfaceName::methodName(ArgumentType $arg): ReturnType
 ```
 
 Prototypes for functions in a namespace are described below using the following syntax:
 
 ```php
-ReturnType Namespace\functionName(ArgumentType $arg1, ArgumentType $arg2)
+Namespace\functionName(ArgumentType $arg): ReturnType
 ```
 
 To document the expected prototype of a callback function used as method arguments or return types, the documentation below uses the following syntax for `callable` types:
 
 ```php
-callable<ReturnType (ArgumentType $arg1, ArgumentType $arg2)>
+callable<(ArgumentType $arg): ReturnType>
 ```
 
 ## Loop Functions
@@ -75,7 +75,7 @@ The functions available in `Icicle\Loop` (abbreviated to `Loop` in the function 
 #### loop()
 
 ```php
-LoopInterface Loop\loop(LoopInterface $loop = null)
+Loop\loop(LoopInterface $loop = null): LoopInterface
 ```
 
 This function accesses the active event loop or, if called with an instance of `Icicle\Loop\LoopInterface`, allows any particular or custom implementation of `Icicle\Loop\LoopInterface` to be used as the event loop. If specifying an event loop, this function should be called before any code that would access the event loop, otherwise a `Icicle\Loop\Exception\InitializedException` will be thrown since the default factory would have already created an event loop.
@@ -83,17 +83,19 @@ This function accesses the active event loop or, if called with an instance of `
 #### run()
 
 ```php
-bool Loop\run()
+Loop\run(callable $initialize = null): bool
 ```
 
 Runs the event loop until there are no events pending in the loop. Returns true if the loop exited because `stop()` was called or false if the loop exited because there were no more pending events.
 
 This function is generally the last line in the script that starts the program, as this function blocks until there are no pending events.
 
+An optional initialization function may be given that is called as soon as the loop is started. This function can be used to create a set of initial events or set up a server.
+
 #### tick()
 
 ```php
-void Loop\tick(bool $blocking = false)
+Loop\tick(bool $blocking = false): void
 ```
 
 Executes a single turn of the event loop. Set `$blocking` to `true` to block until at least one pending event becomes active, or set `$blocking` to `false` to return immediately, even if no events are executed.
@@ -101,7 +103,7 @@ Executes a single turn of the event loop. Set `$blocking` to `true` to block unt
 #### isRunning()
 
 ```php
-bool Loop\isRunning()
+Loop\isRunning(): bool
 ```
 
 Determines if the loop is running.
@@ -109,7 +111,7 @@ Determines if the loop is running.
 #### stop()
 
 ```php
-void Loop\stop()
+Loop\stop(): void
 ```
 
 Stops the loop if it is running.
@@ -117,7 +119,7 @@ Stops the loop if it is running.
 #### schedule()
 
 ```php
-void Loop\schedule(callable<void (mixed ...$args)> $callback, mixed ...$args)
+Loop\schedule(callable<(mixed ...$args): void> $callback, mixed ...$args): void
 ```
 
 Schedules the function `$callback` to be executed later (sometime after leaving the scope calling this method). Functions are guaranteed to be executed in the order queued. This method is useful for ensuring that functions are called asynchronously.
@@ -125,18 +127,18 @@ Schedules the function `$callback` to be executed later (sometime after leaving 
 #### maxScheduleDepth()
 
 ```php
-int Loop\maxScheduleDepth(int $depth = null)
+Loop\maxScheduleDepth(int $depth): int
 ```
 
-Sets the maximum number of scheduled functions to execute on each turn of the event loop. Returns the previous max schedule depth. If `$depth` is `null`, the max schedule depth is not modified, only returned.
+Sets the maximum number of scheduled functions to execute on each turn of the event loop. Returns the previous max schedule depth.
 
 #### poll()
 
 ```php
-SocketEventInterface Loop\poll(
+Loop\poll(
     resource $socket,
-    callable<void (resource $socket, bool $expired)>
-)
+    callable<(resource $socket, bool $expired): void>
+): SocketEventInterface
 ```
 
 Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream socket that will listen for data to become available on the socket.
@@ -144,10 +146,10 @@ Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream
 #### await()
 
 ```php
-SocketEventInterface Loop\await(
+Loop\await(
     resource $socket,
-    callable<void (resource $socket, bool $expired)>
-)
+    callable<(resource $socket, bool $expired): void>
+): SocketEventInterface
 ```
 
 Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream socket that will listen for the ability to write to the socket.
@@ -155,11 +157,11 @@ Creates an `Icicle\Loop\Events\SocketEventInterface` object for the given stream
 #### timer()
 
 ```php
-TimerInterface Loop\timer(
+Loop\timer(
     float $interval,
-    callable<void (mixed ...$args)> $callback,
+    callable<(mixed ...$args): void> $callback,
     mixed ...$args
-)
+): TimerInterface
 ```
 
 Creates a timer that calls the function `$callback` with the given arguments after `$interval` seconds have elapsed. The number of seconds can have a decimal component (e.g., `1.2` to execute the callback in 1.2 seconds). Returns an `Icicle\Loop\Events\TimerInterface` object.
@@ -167,11 +169,11 @@ Creates a timer that calls the function `$callback` with the given arguments aft
 #### periodic()
 
 ```php
-TimerInterface Loop\periodic(
+Loop\periodic(
     float $interval,
-    callable<void (mixed ...$args)> $callback,
+    callable<(mixed ...$args): void> $callback,
     mixed ...$args
-)
+): TimerInterface
 ```
 
 Creates a timer that calls the function `$callback` with the given arguments every `$interval` seconds until cancelled. The number of seconds can have a decimal component (e.g., `1.2` to execute the callback in 1.2 seconds). Returns an `Icicle\Loop\Events\TimerInterface` object.
@@ -179,10 +181,10 @@ Creates a timer that calls the function `$callback` with the given arguments eve
 #### immediate()
 
 ```php
-ImmediateInterface Loop\immediate(
-    callable<void (mixed ...$args)> $callback,
+Loop\immediate(
+    callable<(mixed ...$args): void> $callback,
     mixed ...$args
-)
+): ImmediateInterface
 ```
 
 Calls the function `$callback` with the given arguments as soon as there are no active events in the loop, only executing one callback per turn of the loop. Returns an `Icicle\Loop\Events\ImmediateInterface` object. Functions are guaranteed to be executed in the order queued.
@@ -192,7 +194,7 @@ The name of this function is somewhat misleading, but was chosen because of the 
 #### signalHandlingEnabled()
 
 ```php
-bool Loop\signalHandlingEnabled()
+Loop\signalHandlingEnabled(): bool
 ```
 
 Determines if signals sent to the PHP process can be handled by the event loop. Returns `true` if signal handling is enabled, `false` if not. Signal handling requires the `pcntl` extension to be installed.
@@ -200,7 +202,7 @@ Determines if signals sent to the PHP process can be handled by the event loop. 
 #### signal()
 
 ```php
-SignalInterface Loop\signal(int $signo, callable<void (int $signo)>)
+Loop\signal(int $signo, callable<(int $signo): void>): SignalInterface
 ```
 
 Creates a process signal listener object implementing `Icicle\Loop\Events\SignalInterface` that calls the callback whenever the process receives a signal of the given number. Use constants such as `SIGTERM`, `SIGCHLD`, etc. for the `$signo` argument.
@@ -208,7 +210,7 @@ Creates a process signal listener object implementing `Icicle\Loop\Events\Signal
 #### isEmpty()
 
 ```php
-bool Loop\isEmpty()
+Loop\isEmpty(): bool
 ```
 
 Determines if the are any pending events in the loop.
@@ -216,7 +218,7 @@ Determines if the are any pending events in the loop.
 #### reInit()
 
 ```php
-void Loop\reInit()
+Loop\reInit(): void
 ```
 
 This function should be called by the child process if the process is forked using `pcntl_fork()`.
@@ -224,7 +226,7 @@ This function should be called by the child process if the process is forked usi
 #### clear()
 
 ```php
-void Loop\clear()
+Loop\clear(): void
 ```
 
 Removes all events from the loop, returning the loop a state like it had just been created.
@@ -274,7 +276,7 @@ See the [Loop function documentation](#poll) above for more information on `Icic
 #### listen()
 
 ```php
-void SocketEventInterface::listen(float|null $timeout)
+SocketEventInterface::listen(float $timeout): void
 ```
 
 Listens for data to become available or the ability to write to the socket. If `$timeout` is not `null`, the poll callback will be called after `$timeout` seconds with `$expired` set to `true`.
@@ -282,7 +284,7 @@ Listens for data to become available or the ability to write to the socket. If `
 #### cancel()
 
 ```php
-void SocketEventInterface::cancel()
+SocketEventInterface::cancel(): void
 ```
 
 Stops listening for data to become available or ability to write.
@@ -290,7 +292,7 @@ Stops listening for data to become available or ability to write.
 #### isPending()
 
 ```php
-bool SocketEventInterface::isPending()
+SocketEventInterface::isPending(): bool
 ```
 
 Determines if the event is listening for data.
@@ -298,7 +300,7 @@ Determines if the event is listening for data.
 #### free()
 
 ```php
-void SocketEventInterface::free()
+SocketEventInterface::free(): void
 ```
 
 Frees the resources allocated to the poll from the event loop. This function should always be called when the event is no longer needed. Once an event has been freed, it cannot be used again and another must be recreated for the same socket resource.
@@ -306,7 +308,7 @@ Frees the resources allocated to the poll from the event loop. This function sho
 #### isFreed()
 
 ```php
-bool SocketEventInterface::isFreed()
+SocketEventInterface::isFreed(): bool
 ```
 
 Determines if the event has been freed from the event loop.
@@ -329,7 +331,7 @@ See the [Loop function documentation](#timer) above for more information on `Ici
 ### start()
 
 ```php
-void TimerInterface::start()
+TimerInterface::start(): void
 ```
 
 Restarts the timer if it was previously stopped. Note that timers are automatically started when created.
@@ -337,7 +339,7 @@ Restarts the timer if it was previously stopped. Note that timers are automatica
 #### stop()
 
 ```php
-void TimerInterface::stop()
+TimerInterface::stop(): void
 ```
 
 Stops the timer.
@@ -345,7 +347,7 @@ Stops the timer.
 #### isPending()
 
 ```php
-bool TimerInterface::isPending()
+TimerInterface::isPending(): bool
 ```
 
 Determines if the timer is pending and will be executed in the future.
@@ -353,7 +355,7 @@ Determines if the timer is pending and will be executed in the future.
 #### getInterval()
 
 ```php
-float TimerInterface::getInterval()
+TimerInterface::getInterval(): float
 ```
 
 Returns the number of seconds set for the timer interval.
@@ -361,7 +363,7 @@ Returns the number of seconds set for the timer interval.
 #### isPeriodic()
 
 ```php
-bool TimerInterface::isPeriodic()
+TimerInterface::isPeriodic(): bool
 ```
 
 Determines if the timer is periodic.
@@ -369,7 +371,7 @@ Determines if the timer is periodic.
 #### unreference()
 
 ```php
-void TimerInterface::unreference()
+TimerInterface::unreference(): void
 ```
 
 Removes the reference to the timer from the event loop. That is, if this timer is the only pending event in the loop, the loop will exit (return from `Icicle\Loop\LoopInterface->run()`).
@@ -377,7 +379,7 @@ Removes the reference to the timer from the event loop. That is, if this timer i
 #### reference()
 
 ```php
-void TimerInterface::reference()
+TimerInterface::reference(): void
 ```
 
 Adds a reference to the timer in the event loop. If this timer is still pending, the loop will not exit (return from `Icicle\Loop\LoopInterface->run()`). Note when a timer is created, it is referenced by default. This method only need be called if `unreference()` was previously called on the timer.
@@ -402,7 +404,7 @@ See the [Loop function documentation](#immediate) above for more information on 
 #### execute()
 
 ```php
-void ImmediateInterface::execute()
+ImmediateInterface::execute(): void
 ```
 
 Executes the immediate again if it has already been executed. If the immediate is still pending, this is a no-op.
@@ -410,7 +412,7 @@ Executes the immediate again if it has already been executed. If the immediate i
 #### isPending()
 
 ```php
-bool ImmediateInterface::isPending()
+ImmediateInterface::isPending(): bool
 ```
 
 Determines if the immediate is pending and will be executed in the future.
@@ -433,7 +435,7 @@ See the [Loop function documentation](#signal) above for more information on `Ic
 #### enable()
 
 ```php
-void SignalInterface::enable()
+SignalInterface::enable(): void
 ```
 
 Enables the signal listener if it was previously disabled.
@@ -441,7 +443,7 @@ Enables the signal listener if it was previously disabled.
 #### disable()
 
 ```php
-void SignalInterface::disable()
+SignalInterface::disable(): void
 ```
 
 Disables the signal listener. It will not be called if a signal arrives at the process until re-enabled.
@@ -449,7 +451,7 @@ Disables the signal listener. It will not be called if a signal arrives at the p
 #### isEnabled()
 
 ```php
-bool SignalInterface::isEnabled()
+SignalInterface::isEnabled(): bool
 ```
 
 Determines if the signal listener is enabled (listening for signals).
@@ -457,7 +459,7 @@ Determines if the signal listener is enabled (listening for signals).
 #### getSignal()
 
 ```php
-int SignalInterface::getSignal()
+SignalInterface::getSignal(): int
 ```
 
 Returns the signal number that will trigger the callback when received. Corresponds to the signal constants such as SIGQUIT, SIGCHLD, etc.
